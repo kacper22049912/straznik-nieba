@@ -32,8 +32,8 @@ const dirName = h => DIRS[Math.round(((h % 360) + 360) % 360 / 22.5) % 16];
 
 /* ---------- typy i sylwetki (dziób w górę, obracane wg kursu) ---------- */
 const SVG = {
-  uav: '<path fill="currentColor" d="M12 2.2c.7 0 1.1.9 1.3 2.2l.4 3.2 7.3 9.4v1.6l-1.6.4v1.6l-.9.2-.4-1.6-5.6-1.3-.3 1.9h-.4l-.3-1.9-5.6 1.3-.4 1.6-.9-.2v-1.6l-1.6-.4v-1.6l7.3-9.4.4-3.2c.2-1.3.6-2.2 1.3-2.2z"/><rect x="9.6" y="20.4" width="4.8" height=".9" rx=".45" fill="currentColor" opacity=".7"/>',
-  recon: '<path fill="currentColor" d="M11.2 3h1.6l.5 3.2V19l2.6.8v1.1H8.1v-1.1l2.6-.8V6.2z"/><rect x="2.5" y="7.4" width="19" height="2.2" rx="1.1" fill="currentColor"/>',
+  uav: '<path fill="currentColor" d="M12 2.4c.9 0 1.4 1.1 1.5 2.5l.4 3.1 7.7 9.1c.4.5.1 1.1-.5 1.1h-6.3l-.8 1.8h-4l-.8-1.8H2.9c-.6 0-.9-.6-.5-1.1L10.1 8l.4-3.1c.1-1.4.6-2.5 1.5-2.5z"/><path fill="currentColor" opacity=".85" d="M2.1 15.2h1.5v3.6H2.1zM20.4 15.2h1.5v3.6h-1.5z"/><path fill="#050b16" opacity=".35" d="M12 6.2l.6 4.2h-1.2z"/><ellipse class="prop" cx="12" cy="21.3" rx="3" ry=".75" fill="currentColor" opacity=".55"/>',
+  recon: '<path fill="currentColor" d="M11.3 2.6h1.4l.4 2.6v12.3l2.9 1.6v1.2l-2.9-.5-.6 1.6h-1l-.6-1.6-2.9.5v-1.2l2.9-1.6V5.2z"/><rect x="2" y="7.2" width="20" height="2.3" rx="1.15" fill="currentColor"/><ellipse class="prop" cx="12" cy="2.2" rx="2.6" ry=".6" fill="currentColor" opacity=".55"/>',
   missile: '<path fill="currentColor" d="M12 1.5c.9 0 1.3 1.5 1.3 3V17l2.6 2.6v1l-2.6-.9-.3 1.3h-2l-.3-1.3-2.6.9v-1L10.7 17V4.5c0-1.5.4-3 1.3-3z"/><path fill="currentColor" d="M10.7 9.5 6 13.2v1l4.7-1.8zM13.3 9.5 18 13.2v1l-4.7-1.8z"/><path class="flame" fill="#ffd27a" d="M11 21.4h2l-1 2.4z"/>',
   ballistic: '<path fill="currentColor" d="M12 1c1.4 1.3 2.2 3.4 2.2 5.6V16l2.4 3.2v1.2H7.4v-1.2L9.8 16V6.6C9.8 4.4 10.6 2.3 12 1z"/><circle cx="12" cy="7.5" r="1.1" fill="#050b16"/><path class="flame" fill="#ffd27a" d="M10 20.4h4l-2 3.4z"/>',
   kab: '<path fill="currentColor" d="M12 2.2c1.5 0 2.4 1.9 2.4 4.4v9.8l2 2.6v1.4l-2-.8-.3 1.6H9.9l-.3-1.6-2 .8V19l2-2.6V6.6c0-2.5.9-4.4 2.4-4.4z"/><path fill="currentColor" opacity=".75" d="M9.6 10.5 4 14.5v1.2l5.6-2.4zM14.4 10.5l5.6 4v1.2l-5.6-2.4z"/>',
@@ -498,6 +498,16 @@ function tipHTML(o) {
   return `<b style="color:${m.c}">${m.n}${o.count > 1 ? " ×" + o.count : ""}</b><br>${esc(place(o))}` + (o.areaOnly ? `<br><span style="color:#ffb020">Brak dokładnej pozycji: podano tylko obwód.</span>` :
     `<br>${o.inPL ? '<b style="color:#ff3b4e">NAD POLSKĄ</b>' : "Do granicy RP: <b>" + Math.round(o.dist) + " km</b>"}${o.toPL ? '<br><b style="color:#ff3b4e">Kurs w stronę Polski</b>' : ""}`) + (o.state ? `<br>Stan: <b style="color:${o.state.c}">${o.state.n}</b>` : "") + (o.chain && o.chain.ids.length > 1 ? `<br><span style="color:var(--muted)">Trasa z ${o.chain.ids.length} zgłoszeń</span>` : "") + `<br><span style="color:#93a3bf">Kliknij, aby zobaczyć szczegóły</span>`
 }
+// znacznik zostaje w DOM; zmieniamy tylko klasy, kolor, kurs (z płynnym obrotem) i podpis
+function patchMarker(mk, o, cls, m, h, lbl) {
+  const root = mk.getElement(), el = root && root.firstElementChild; if (!el) return;
+  const keep = el.classList.contains("new") ? " new" : ""; if (el.className !== cls + keep) el.className = cls + keep;
+  if (o.hdg != null) { const prev = mk._rot ?? h, d = ((h - prev) % 360 + 540) % 360 - 180; mk._rot = prev + d }
+  el.style.setProperty("--c", m.c); el.style.setProperty("--r", (mk._rot ?? 0) + "deg");
+  if (mk._t !== o.type) { el.querySelector(".plate svg").innerHTML = SVG[o.type] || SVG.unknown; mk._t = o.type }
+  const c = o.count > 1 ? String(o.count) : ""; if (mk._c !== c) { const n = el.querySelector(".cnt"); n.textContent = c; n.hidden = !c; mk._c = c }
+  if (mk._l !== lbl) { el.querySelector("em").textContent = lbl; mk._l = lbl }
+}
 function renderMarkers() {
   const seen = new Set(); areaLayer.clearLayers();
   for (const o of view) {
@@ -506,10 +516,11 @@ function renderMarkers() {
     seen.add(o.id); const hot = !o.advisory && (o.inPL || o.dist < thr || o.toPL);
     const h = o.hdg ?? 0, lbl = `${m.s}${o.dist < 600 ? " · " + (o.inPL ? "NAD RP" : Math.round(o.dist) + " km") : ""}`;
     const sk = (o.state || {}).k;
-    const html = `<div class="tk${hot && sk !== "old" && sk !== "killed" ? " hot" : ""}${o.advisory ? " adv" : ""}${o.status === "stale" || sk === "old" ? " stale" : ""}${sk === "killed" ? " killed" : ""}${o.lifecycle === "uncertain" ? " unc" : ""}${o.hdg == null ? " nohdg" : ""}${selected === o.id ? " sel" : ""}" style="--c:${m.c};--h:${h}deg;--r:${o.hdg == null ? 0 : h}deg"><div class="cone"></div><div class="plate"><svg viewBox="0 0 24 24">${SVG[o.type]}</svg></div>${o.count > 1 ? `<span class="cnt">${o.count}</span>` : ""}<em>${lbl}</em></div>`;
+    const cls = `tk tk-${o.type}${hot && sk !== "old" && sk !== "killed" ? " hot" : ""}${o.advisory ? " adv" : ""}${o.status === "stale" || sk === "old" ? " stale" : ""}${sk === "killed" ? " killed" : ""}${o.lifecycle === "uncertain" ? " unc" : ""}${o.hdg == null ? " nohdg" : ""}${selected === o.id ? " sel" : ""}${o.inPL ? " inpl" : ""}`;
     let mk = markers.get(o.id);
-    if (!mk) { mk = L.marker(o.pos, { keyboard: false, riseOnHover: true, icon: L.divIcon({ className: "", html, iconSize: [46, 46], iconAnchor: [23, 23] }) }).bindTooltip("", { className: "tip", direction: "top", offset: [0, -18] }).on("click", () => select(o.id)).addTo(tkLayer); mk._h = html; markers.set(o.id, mk) }
-    else { mk.setLatLng(o.pos); if (mk._h !== html) { mk.setIcon(L.divIcon({ className: "", html, iconSize: [46, 46], iconAnchor: [23, 23] })); mk._h = html } }
+    if (!mk) { mk = L.marker(o.pos, { keyboard: false, riseOnHover: true, icon: L.divIcon({ className: "tkw", html: `<div class="${cls} new"><i class="lock"></i><div class="cone"></div><div class="plate"><svg viewBox="0 0 24 24"></svg></div><span class="cnt"></span><span class="kx"></span><em></em></div>`, iconSize: [46, 46], iconAnchor: [23, 23] }) }).bindTooltip("", { className: "tip", direction: "top", offset: [0, -18] }).on("click", () => select(o.id)).addTo(tkLayer); mk._rot = h; setTimeout(() => { const e = mk.getElement(); e && e.firstChild && e.firstChild.classList.remove("new") }, 1800); markers.set(o.id, mk) }
+    else mk.setLatLng(o.pos);
+    patchMarker(mk, o, cls, m, h, lbl);
     mk.setZIndexOffset(selected === o.id ? 2000 : hot ? 1000 : 0);
     mk.setTooltipContent(tipHTML(o))
   }
