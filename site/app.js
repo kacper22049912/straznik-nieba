@@ -436,6 +436,27 @@ function deadReckon(t, now) {
   const t0 = Date.parse(t.confirmedAt || t.updatedAt); const h = Math.min(vel.est ? 8 : 15, Math.max(0, (now - t0) / 60000)) / 60;
   const b = vel.bearingDeg ?? t.heading; return { pos: b == null ? p : move(p, b, vel.speedKmh * h), hdg: b ?? null, speed: vel.speedKmh, est: !!vel.est }
 }
+/* ---------- odliczanie do dolotu ---------- */
+const etaPrev = new Map();
+function etaFor(o) {
+  if (mode !== "live" || o.advisory || !o.speed || o.speed < 50) { etaPrev.delete(o.id); return {} }
+  const now = Date.now(), r = {}, H = 3 * 3600e3;
+  if (o.toPL && !o.inPL) r.pl = now + Math.max(0, o.dist || o.toPL) / o.speed * 3600e3;
+  if (me && o.hdg != null) {
+    const t = [me.lat, me.lon], d = km(o.pos, t);
+    if (d > 2 && d < 800) { const b = bearingOf(o.pos, t), diff = Math.abs(((o.hdg - b) % 360 + 540) % 360 - 180); if (diff <= 25) r.me = now + d / o.speed * 3600e3 }
+  }
+  const p = etaPrev.get(o.id) || {};   // wygładzanie: drobne zmiany nie szarpią licznikiem
+  for (const k of ["pl", "me"]) { if (r[k] > now + H) delete r[k]; else if (r[k] && p[k] && Math.abs(r[k] - p[k]) < 25000) r[k] = p[k] }
+  etaPrev.set(o.id, r); return r
+}
+function fmtEta(t) {
+  const s = Math.max(0, Math.round((t - Date.now()) / 1000)), mm = String(Math.floor(s % 3600 / 60)), ss = String(s % 60).padStart(2, "0");
+  return s >= 3600 ? Math.floor(s / 3600) + ":" + mm.padStart(2, "0") + ":" + ss : mm + ":" + ss
+}
+function tickEta() { const now = Date.now(); for (const el of document.querySelectorAll("[data-eta]")) { const t = +el.dataset.eta; if (!t) continue; el.textContent = t - now <= 0 ? "teraz" : fmtEta(t); el.classList.toggle("soon", t - now < 10 * 60e3) } }
+setInterval(() => { if (!document.hidden) tickEta() }, 1000);
+const etaMain = o => o.eta && (o.eta.me ? { t: o.eta.me, k: "me" } : o.eta.pl ? { t: o.eta.pl, k: "pl" } : null);
 function sourceThreats() { return mode === "hist" ? histThreatsAt(histTime) : [...live.threats.values()] }
 function recompute() {
   const now = mode === "hist" ? histTime : Date.now(); view = [];
@@ -451,7 +472,7 @@ function recompute() {
         o.trail = out.slice(-200).map(p => ({ lat: p[1], lon: p[2] })); o.trailT = out.length ? out[out.length - 1][0] : 0
       } else if (C) { o.trail = C.pts.filter(p => p[0] <= now && p[0] > now - 120 * 60000).map(p => ({ lat: p[1], lon: p[2] })) }
     }
-    if (!t.areaOnly) { o.dist = inPL(o.pos) ? 0 : distPL(o.pos); o.inPL = o.dist === 0; o.toPL = o.advisory ? null : towardPL(o.pos, o.hdg) } else o.dist = null;
+    if (!t.areaOnly) { o.dist = inPL(o.pos) ? 0 : distPL(o.pos); o.inPL = o.dist === 0; o.toPL = o.advisory ? null : towardPL(o.pos, o.hdg); o.eta = etaFor(o) } else o.dist = null;
     view.push(o)
   }
   view.sort((a, b) => (a.dist ?? 1e9) - (b.dist ?? 1e9));
@@ -507,6 +528,8 @@ function patchMarker(mk, o, cls, m, h, lbl) {
   if (mk._t !== o.type) { el.querySelector(".plate svg").innerHTML = SVG[o.type] || SVG.unknown; mk._t = o.type }
   const c = o.count > 1 ? String(o.count) : ""; if (mk._c !== c) { const n = el.querySelector(".cnt"); n.textContent = c; n.hidden = !c; mk._c = c }
   if (mk._l !== lbl) { el.querySelector("em").textContent = lbl; mk._l = lbl }
+  const e = etaMain(o), ek = e ? e.k + e.t : "";
+  if (mk._e !== ek) { const b = el.querySelector(".eta"), i = b.firstElementChild; b.hidden = !e; b.classList.toggle("me", !!e && e.k === "me"); i.dataset.eta = e ? e.t : ""; if (e) i.textContent = fmtEta(e.t); mk._e = ek }
 }
 function renderMarkers() {
   const seen = new Set(); areaLayer.clearLayers();
@@ -518,7 +541,7 @@ function renderMarkers() {
     const sk = (o.state || {}).k;
     const cls = `tk tk-${o.type}${hot && sk !== "old" && sk !== "killed" ? " hot" : ""}${o.advisory ? " adv" : ""}${o.status === "stale" || sk === "old" ? " stale" : ""}${sk === "killed" ? " killed" : ""}${o.lifecycle === "uncertain" ? " unc" : ""}${o.hdg == null ? " nohdg" : ""}${selected === o.id ? " sel" : ""}${o.inPL ? " inpl" : ""}`;
     let mk = markers.get(o.id);
-    if (!mk) { mk = L.marker(o.pos, { keyboard: false, riseOnHover: true, icon: L.divIcon({ className: "tkw", html: `<div class="${cls} new"><i class="lock"></i><div class="cone"></div><div class="plate"><svg viewBox="0 0 24 24"></svg></div><span class="cnt"></span><span class="kx"></span><em></em></div>`, iconSize: [46, 46], iconAnchor: [23, 23] }) }).bindTooltip("", { className: "tip", direction: "top", offset: [0, -18] }).on("click", () => select(o.id)).addTo(tkLayer); mk._rot = h; setTimeout(() => { const e = mk.getElement(); e && e.firstChild && e.firstChild.classList.remove("new") }, 1800); markers.set(o.id, mk) }
+    if (!mk) { mk = L.marker(o.pos, { keyboard: false, riseOnHover: true, icon: L.divIcon({ className: "tkw", html: `<div class="${cls} new"><i class="lock"></i><div class="cone"></div><div class="plate"><svg viewBox="0 0 24 24"></svg></div><span class="cnt"></span><span class="kx"></span><em></em><b class="eta" hidden><i data-eta></i></b></div>`, iconSize: [46, 46], iconAnchor: [23, 23] }) }).bindTooltip("", { className: "tip", direction: "top", offset: [0, -18] }).on("click", () => select(o.id)).addTo(tkLayer); mk._rot = h; setTimeout(() => { const e = mk.getElement(); e && e.firstChild && e.firstChild.classList.remove("new") }, 1800); markers.set(o.id, mk) }
     else mk.setLatLng(o.pos);
     patchMarker(mk, o, cls, m, h, lbl);
     mk.setZIndexOffset(selected === o.id ? 2000 : hot ? 1000 : 0);
@@ -551,7 +574,7 @@ function renderList() {
     const m = TM(o.type), hot = !o.advisory && (o.inPL || o.dist < thr || o.toPL);
     return `<button class="it${hot ? " hot" : ""}${selected === o.id ? " sel" : ""}" data-id="${esc(o.id)}" style="--c:${m.c}"><span class="ic">${icon(o.type, o.hdg)}</span>
       <span class="t">${m.n}${o.count > 1 ? " ×" + o.count : ""}${o.inPL ? '<span class="tag pl">nad RP</span>' : o.toPL ? '<span class="tag pl">kurs na RP</span>' : ""}${o.advisory ? '<span class="tag adv">obserwacja</span>' : ""}</span>
-      <span class="d">${o.inPL ? "0" : Math.round(o.dist)} km</span>
+      <span class="d">${o.inPL ? "0" : Math.round(o.dist)} km${etaMain(o) ? `<small class="eta-l${etaMain(o).k === "me" ? " me" : ""}" title="${etaMain(o).k === "me" ? "Szacowany czas dolotu do Ciebie" : "Szacowany czas do granicy RP"}">⏱ <b data-eta="${etaMain(o).t}">${fmtEta(etaMain(o).t)}</b></small>` : ""}</span>
       <span class="s"><i class="sd" style="--sc:${(o.state || {}).c || "#7b8aa3"}"></i>${esc((o.state || {}).n || "")} · ${esc(place(o))}${o.updatedAt ? " · " + fmtAgo(o.updatedAt) : ""}</span></button>`
   });
   for (const o of area.slice(0, 8)) { const m = TM(o.type); rows.push(`<button class="it" data-id="${esc(o.id)}" style="--c:${m.c}"><span class="ic">${icon(o.type)}</span><span class="t">${m.n}${o.count > 1 ? " ×" + o.count : ""}<span class="tag area">tylko obwód</span></span><span class="d">—</span><span class="s">${esc(plRegion(o.region))}${o.updatedAt ? " · " + fmtAgo(o.updatedAt) : ""}</span></button>`) }
@@ -565,10 +588,10 @@ function renderDetail() {
   const o = view.find(x => x.id === selected); $("detail-sec").hidden = !o; if (!o) return;
   if (route && route.id === o.id && !replay && hist.snaps.length) route.pts = routeFor(o.id);
   const m = TM(o.type), conf = { low: 33, medium: 66, high: 100 }[o.confidenceLevel || o.displayConfidence] ?? null;
-  const eta = o.toPL && o.speed ? Math.round(o.toPL / o.speed * 60) : null;
+  const E = o.eta || {}, etaBox = (E.pl || E.me) ? `<div class="etabox">${E.pl ? `<div><span>Do granicy RP</span><b data-eta="${E.pl}">${fmtEta(E.pl)}</b></div>` : ""}${E.me ? `<div class="me"><span>Do Twojej lokalizacji</span><b data-eta="${E.me}">${fmtEta(E.me)}</b></div>` : ""}<p>Szacunek z aktualnego kursu i prędkości (${Math.round(o.speed)} km/h). Obiekty zmieniają kurs, traktuj to orientacyjnie.</p></div>` : "";
   const el = $("detail"); el.style.setProperty("--c", m.c);
   el.innerHTML = `<div class="dhead"><div class="big">${icon(o.type, o.hdg)}</div><div><h3>${m.n}${o.count > 1 ? " ×" + o.count : ""}</h3><p>${esc(place(o)) || "—"}</p></div><button class="x" id="d-close" aria-label="Zamknij szczegóły">×</button></div>
-    ${o.inPL ? `<div class="chips"><span class="chip">Nad Polską, okolice m. ${esc(nearestPLCity(o.pos))}</span></div>` : o.toPL ? `<div class="chips"><span class="chip">Kurs w stronę Polski${eta != null ? `, granica za ok. ${eta} min` : ""}</span></div>` : ""}
+    ${o.inPL ? `<div class="chips"><span class="chip">Nad Polską, okolice m. ${esc(nearestPLCity(o.pos))}</span></div>` : o.toPL ? `<div class="chips"><span class="chip">Kurs w stronę Polski</span></div>` : ""}${etaBox}
     <div class="row" style="flex-wrap:nowrap;gap:12px">${compass(o.hdg, m.c)}<div class="kv" style="flex:1">
       <div><span>Do granicy</span><b>${o.areaOnly ? "—" : o.inPL ? "0 km" : Math.round(o.dist) + " km"}</b></div>
       <div><span>Kurs</span><b>${o.hdg == null ? "—" : Math.round(o.hdg) + "° " + dirName(o.hdg)}</b></div>
@@ -1267,6 +1290,142 @@ for (const b of document.querySelectorAll("[data-share]")) b.onclick = () => ope
 $("share-x").onclick = () => { $("share").hidden = true };
 $("share").addEventListener("click", e => { if (e.target.id === "share") $("share").hidden = true });
 
+/* ---------- film z nocy ataku ---------- */
+const film = { busy: false, url: null, file: null };
+function filmMime() {
+  if (typeof MediaRecorder === "undefined") return null;
+  for (const m of ["video/mp4;codecs=avc1.42E01E", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"]) try { if (MediaRecorder.isTypeSupported(m)) return m } catch (e) { }
+  return null
+}
+async function filmData(hours) {
+  let snaps = null;
+  if (WORKER) try { const j = await fetchJSON(`${WORKER}/api/history?hours=${hours}`, 30000); if (j.snaps && j.snaps.length > 2) snaps = j.snaps } catch (e) { }
+  if (!snaps) snaps = local.snaps.filter(s => s[0] > Date.now() - hours * 3600e3);
+  const tracks = new Map(), act = [];
+  for (const [t, rows] of snaps) {
+    let n = 0;
+    for (const r of rows) { const [id, type, lat, lon, , count, f] = r; if (f & 1 || lat == null) continue; n++; let T = tracks.get(id); if (!T) { T = { id, type: TYPES[type] ? type : "unknown", pts: [], count: 0, adv: !!(f & 2) }; tracks.set(id, T) } T.count = Math.max(T.count, count || 1); const l = T.pts[T.pts.length - 1]; if (!l || l[0] !== t) T.pts.push([t, lat, lon]) }
+    act.push([t, n])
+  }
+  for (const T of tracks.values()) { T.d = T.pts.map(p => inPL([p[1], p[2]]) ? 0 : distPL([p[1], p[2]])); T.t0 = T.pts[0][0]; T.t1 = T.pts[T.pts.length - 1][0] }
+  // przycięcie do okresu z aktywnością
+  const busy = act.filter(a => a[1] > 0);
+  if (!busy.length) return { tracks, act, t0: 0, t1: 0 };
+  const t0 = Math.max(snaps[0][0], busy[0][0] - 5 * 60000), t1 = Math.min(snaps[snaps.length - 1][0], busy[busy.length - 1][0] + 5 * 60000);
+  return { tracks, act, t0, t1 }
+}
+function trackAt(T, t) {
+  const P = T.pts; if (t < T.t0 || t > T.t1 + 3 * 60000) return null;
+  let i = idxAt(P, t); if (i < 0) return null; const a = P[i], b = P[i + 1];
+  if (b && b[0] - a[0] <= 8 * 60000) { const f = (t - a[0]) / (b[0] - a[0]); return [a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, i] }
+  return [a[1], a[2], i]
+}
+async function makeFilm(hours, onProg) {
+  const mime = filmMime(); if (!mime) throw new Error("Ta przeglądarka nie potrafi nagrywać wideo (brak MediaRecorder). Spróbuj w Chrome, Edge, Firefox lub Safari 14.1+.");
+  onProg(0, "Pobieranie historii…");
+  const D = await filmData(hours); if (!D.t1 || D.t1 - D.t0 < 10 * 60000) throw new Error("W wybranym okresie nie było obiektów w powietrzu. Wybierz dłuższy zakres.");
+  const W = 1080, H = 1350, MT = 210, MH = 860, c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d");
+  // zakres mapy: wszystkie trasy + Polska
+  let la0 = 49, la1 = 54.9, lo0 = 14.1, lo1 = 24.2;
+  for (const T of D.tracks.values()) for (const p of T.pts) { la0 = Math.min(la0, p[1]); la1 = Math.max(la1, p[1]); lo0 = Math.min(lo0, p[2]); lo1 = Math.max(lo1, p[2]) }
+  la0 = Math.max(43.5, la0 - .6); la1 = Math.min(57, la1 + .6); lo0 = Math.max(12.5, lo0 - .8); lo1 = Math.min(42, lo1 + .8);
+  const cl = Math.cos((la0 + la1) / 2 * R), sx = W / ((lo1 - lo0) * cl), sy = MH / (la1 - la0), s = Math.min(sx, sy);
+  const ox = (W - (lo1 - lo0) * cl * s) / 2, oy = MT + (MH - (la1 - la0) * s) / 2;
+  const pr = (la, lo) => [ox + (lo - lo0) * cl * s, oy + (la1 - la) * s];
+  // tło statyczne
+  const bg = document.createElement("canvas"); bg.width = W; bg.height = H; const b = bg.getContext("2d");
+  const gr = b.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, "#071226"); gr.addColorStop(1, "#02060e"); b.fillStyle = gr; b.fillRect(0, 0, W, H);
+  b.save(); b.beginPath(); b.rect(0, MT, W, MH); b.clip();
+  b.fillStyle = "#050b16"; b.fillRect(0, MT, W, MH);
+  const ring = r => { r.forEach((p, i) => { const [u, v] = pr(p[0], p[1]); i ? b.lineTo(u, v) : b.moveTo(u, v) }); b.closePath() };
+  for (const [k, polys] of Object.entries(G)) { if (k === "PL") continue; b.beginPath(); for (const poly of polys) ring(poly[0]); b.fillStyle = k === "UA" ? "#0f1c30" : k === "RU" || k === "BY" ? "#131a2b" : "#0c1626"; b.fill(); b.strokeStyle = "#1f2f4c"; b.lineWidth = 1.5; b.stroke() }
+  b.strokeStyle = "rgba(60,90,140,.35)"; b.lineWidth = 1; for (const o of UA.oblasts) { b.beginPath(); for (const poly of o.g) ring(Array.isArray(poly[0][0]) ? poly[0] : poly); b.stroke() }
+  b.beginPath(); for (const poly of G.PL || []) ring(poly[0]); b.fillStyle = "#0e1d35"; b.fill(); b.strokeStyle = "#ffffff"; b.lineWidth = 4; b.stroke(); b.strokeStyle = "#ff2d43"; b.lineWidth = 2; b.stroke();
+  const [pcx, pcy] = pr(51.9, 19.1); b.strokeStyle = "rgba(56,225,255,.07)"; b.lineWidth = 2; for (let r = 100; r < 1400; r += 100) { b.beginPath(); b.arc(pcx, pcy, r, 0, 7); b.stroke() }
+  b.restore();
+  b.strokeStyle = "rgba(120,170,255,.25)"; b.lineWidth = 2; b.strokeRect(1, MT, W - 2, MH);
+  b.fillStyle = "#eaf1fb"; b.font = "700 50px 'Chakra Petch', 'Arial Narrow', sans-serif"; b.fillText("STRAŻNIK", 60, 80); const sw = b.measureText("STRAŻNIK ").width; b.fillStyle = "#ff2d43"; b.fillText("NIEBA", 60 + sw, 80);
+  b.fillStyle = "#93a3bf"; b.font = "500 24px 'JetBrains Mono', monospace"; b.fillText("ZAPIS ATAKU · " + new Date(D.t0).toLocaleDateString("pl-PL", { day: "numeric", month: "long", year: "numeric" }).toUpperCase(), 60, 120);
+  // pasek aktywności
+  const by = MT + MH + 142, bh = 50, mxA = Math.max(1, ...D.act.map(a => a[1])), tx = t => 60 + (t - D.t0) / (D.t1 - D.t0) * (W - 120);
+  for (const [t, n] of D.act) { if (t < D.t0 || t > D.t1) continue; const h = bh * n / mxA; b.fillStyle = "rgba(56,225,255,.35)"; b.fillRect(tx(t), by + bh - h, Math.max(2, (W - 120) / D.act.length), h) }
+  b.fillStyle = "#5f6f8c"; b.font = "500 19px 'JetBrains Mono', monospace"; b.fillText(location.host || "straznik-nieba", 60, H - 18);
+  b.textAlign = "right"; b.fillText("Dane: NEPTUN · nie jest to oficjalny system ostrzegania", W - 60, H - 18); b.textAlign = "left";
+  // nagrywanie
+  const FPS = 30, PLAY = Math.min(28, 10 + hours * 1.6) * 1000, INTRO = 1200, OUTRO = 3000, TOTAL = INTRO + PLAY + OUTRO;
+  const stream = c.captureStream(FPS), rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6e6 }), chunks = [];
+  rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data) };
+  const done = new Promise(r => rec.onstop = r);
+  const tracks = [...D.tracks.values()], seen = new Map(), TR = 45 * 60000;
+  let minD = Infinity, plN = 0; const plSeen = new Set();
+  const frame = el => {
+    const f = Math.min(1, Math.max(0, (el - INTRO) / PLAY)), t = D.t0 + (D.t1 - D.t0) * f;
+    x.drawImage(bg, 0, 0);
+    x.save(); x.beginPath(); x.rect(0, MT, W, MH); x.clip();
+    let now = 0;
+    for (const T of tracks) {
+      const p = trackAt(T, t); if (!p) continue; const col = (TYPES[T.type] || TYPES.unknown).c;
+      // ślad
+      x.lineCap = "round"; x.lineJoin = "round";
+      const pts = []; for (let k = 0; k <= p[2]; k++) if (T.pts[k][0] > t - TR) pts.push(T.pts[k]);
+      for (let k = 0; k < pts.length; k++) { const q0 = pts[k], q1 = pts[k + 1] || [t, p[0], p[1]]; const a = 1 - (t - q0[0]) / TR; const [u0, v0] = pr(q0[1], q0[2]), [u1, v1] = pr(q1[1], q1[2]); x.strokeStyle = col; x.globalAlpha = Math.max(.05, a * .85); x.lineWidth = 2 + 2.5 * a; x.beginPath(); x.moveTo(u0, v0); x.lineTo(u1, v1); x.stroke() }
+      x.globalAlpha = 1;
+      if (t > T.t1 + 60000) continue;
+      now += T.count; if (!seen.has(T.id)) seen.set(T.id, T);
+      const d = T.d[p[2]]; if (d < minD) minD = d; if (d === 0 && !plSeen.has(T.id)) { plSeen.add(T.id); plN++ }
+      const [u, v] = pr(p[0], p[1]), pulse = .5 + .5 * Math.sin(el / 180 + T.t0);
+      const gl = x.createRadialGradient(u, v, 0, u, v, 22); gl.addColorStop(0, col); gl.addColorStop(1, "transparent"); x.globalAlpha = .45 + .3 * pulse; x.fillStyle = gl; x.beginPath(); x.arc(u, v, 22, 0, 7); x.fill(); x.globalAlpha = 1;
+      x.fillStyle = col; x.strokeStyle = "#fff"; x.lineWidth = 2; x.beginPath(); x.arc(u, v, T.type === "ballistic" || T.type === "missile" ? 7 : 6, 0, 7); x.fill(); x.stroke();
+      if (T.count > 1) { x.fillStyle = "#fff"; x.font = "700 15px 'JetBrains Mono', monospace"; x.fillText("×" + T.count, u + 10, v - 8) }
+    }
+    x.restore();
+    // zegar i liczniki
+    const dt = new Date(t);
+    x.fillStyle = "rgba(5,11,22,.8)"; rr(x, W - 330, MT + 20, 300, 96, 16); x.fill(); x.strokeStyle = "rgba(56,225,255,.4)"; x.lineWidth = 2; x.stroke();
+    x.fillStyle = "#eaf1fb"; x.font = "700 56px 'JetBrains Mono', monospace"; x.textAlign = "right"; x.fillText(dt.toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" }), W - 50, MT + 82);
+    x.fillStyle = "#38e1ff"; x.font = "500 18px 'JetBrains Mono', monospace"; x.fillText(dt.toLocaleDateString("pl-PL", { weekday: "short", day: "numeric", month: "short" }).toUpperCase(), W - 50, MT + 106); x.textAlign = "left";
+    const cnt = { uav: 0, missile: 0, ballistic: 0, kab: 0 }; for (const T of seen.values()) { const k = T.type === "recon" ? "uav" : T.type === "mig31k" ? "ballistic" : T.type; if (k in cnt) cnt[k] += T.count }
+    const K = [[now, "W POWIETRZU", "#eaf1fb"], [cnt.uav, "DRONY", "#ff3b4e"], [cnt.missile + cnt.ballistic, "POCISKI", "#ffb020"], [minD === Infinity ? "—" : minD < 1 ? "NAD RP" : Math.round(minD) + " km", "NAJBLIŻEJ RP", minD < 30 ? "#ff3b4e" : "#38e1ff"]];
+    K.forEach(([val, l, col], i) => { const cx2 = 60 + i * 245, cy2 = MT + MH + 22; rr(x, cx2, cy2, 225, 105, 16); x.fillStyle = "rgba(255,255,255,.05)"; x.fill(); x.strokeStyle = "rgba(120,170,255,.18)"; x.lineWidth = 2; x.stroke(); x.fillStyle = col; x.font = "700 46px 'Chakra Petch', sans-serif"; x.fillText(String(val), cx2 + 18, cy2 + 56); x.fillStyle = "#93a3bf"; x.font = "500 17px 'JetBrains Mono', monospace"; x.fillText(l, cx2 + 20, cy2 + 88) });
+    // pasek czasu
+    const px = tx(t); x.fillStyle = "rgba(255,45,67,.18)"; x.fillRect(60, by, px - 60, bh); x.fillStyle = "#ff2d43"; x.fillRect(px - 2, by - 8, 4, bh + 16);
+    x.fillStyle = "#5f6f8c"; x.font = "500 18px 'JetBrains Mono', monospace"; x.fillText(hm(D.t0), 60, by + bh + 24); x.textAlign = "right"; x.fillText(hm(D.t1), W - 60, by + bh + 24); x.textAlign = "left";
+    // plansze
+    const card = (a, l1, l2) => { x.globalAlpha = a; x.fillStyle = "rgba(2,6,14,.78)"; x.fillRect(0, MT, W, MH); x.fillStyle = "#eaf1fb"; x.textAlign = "center"; x.font = "700 64px 'Chakra Petch', sans-serif"; x.fillText(l1, W / 2, MT + MH / 2 - 10); x.fillStyle = "#93a3bf"; x.font = "500 26px 'JetBrains Mono', monospace"; x.fillText(l2, W / 2, MT + MH / 2 + 40); x.textAlign = "left"; x.globalAlpha = 1 };
+    if (el < INTRO + 400) card(Math.min(1, (INTRO + 400 - el) / 400), "NOC ATAKU", `${hm(D.t0)} – ${hm(D.t1)} · ${new Date(D.t0).toLocaleDateString("pl-PL")}`);
+    if (el > INTRO + PLAY) { const tot = [...seen.values()].reduce((a, T) => a + T.count, 0); card(Math.min(1, (el - INTRO - PLAY) / 500), `${tot} OBIEKTÓW`, plN ? `${plN} nad Polską · najbliżej: NAD RP` : `najbliżej granicy RP: ${minD === Infinity ? "—" : Math.round(minD) + " km"}`) }
+  };
+  frame(0); rec.start(500); const st = performance.now();
+  await new Promise(res => { const loop = () => { const el = performance.now() - st; frame(Math.min(el, TOTAL)); onProg(el / TOTAL, "Nagrywanie filmu…"); if (el >= TOTAL) return res(); requestAnimationFrame(loop) }; requestAnimationFrame(loop) });
+  rec.stop(); await done; stream.getTracks().forEach(t => t.stop());
+  const type = mime.split(";")[0], blob = new Blob(chunks, { type });
+  return { blob, ext: type === "video/mp4" ? "mp4" : "webm", poster: c }
+}
+async function openFilm() {
+  $("film").hidden = false; $("more").hidden = true; $("share").hidden = true; filmUI();
+}
+function filmUI(res) {
+  $("film-vid").hidden = !res; $("film-dl").hidden = !res; $("film-go").hidden = true; $("film-mk").disabled = film.busy;
+  if (!filmMime()) { $("film-st").textContent = "Ta przeglądarka nie potrafi nagrywać wideo. Spróbuj w Chrome, Edge, Firefox lub nowym Safari."; $("film-mk").disabled = true }
+}
+$("film-mk").onclick = async () => {
+  if (film.busy) return; film.busy = true; filmUI(); $("film-bar").hidden = false;
+  const prog = (p, txt) => { $("film-bar").firstElementChild.style.width = Math.round(p * 100) + "%"; $("film-st").textContent = txt + (p > 0 ? ` ${Math.round(p * 100)}%` : "") };
+  try {
+    const r = await makeFilm(+$("film-h").value, prog);
+    if (film.url) URL.revokeObjectURL(film.url); film.url = URL.createObjectURL(r.blob);
+    const name = `straznik-nieba-noc-${new Date().toISOString().slice(0, 10)}.${r.ext}`; film.file = new File([r.blob], name, { type: r.blob.type });
+    film.busy = false; filmUI(true); $("film-vid").src = film.url; $("film-dl").href = film.url; $("film-dl").download = name;
+    $("film-st").textContent = `Gotowe · ${(r.blob.size / 1048576).toFixed(1)} MB · ${r.ext.toUpperCase()}`;
+    $("film-go").hidden = !(navigator.canShare && navigator.canShare({ files: [film.file] }));
+  } catch (e) { film.busy = false; filmUI(); $("film-st").textContent = e.message || "Nie udało się utworzyć filmu." }
+  $("film-bar").hidden = true;
+};
+$("film-go").onclick = () => film.file && navigator.share({ files: [film.file], title: "Strażnik Nieba – noc ataku", text: "Zapis nocnego ataku na mapie" }).catch(() => { });
+$("film-x").onclick = () => { $("film").hidden = true };
+$("film").addEventListener("click", e => { if (e.target.id === "film") $("film").hidden = true });
+for (const b of document.querySelectorAll("[data-film]")) b.onclick = openFilm;
+
 /* ---------- zakładki panelu ---------- */
 let curTab = store.get("tab", "teraz");
 function setTab(t, save = true) {
@@ -1502,6 +1661,7 @@ $("bnav").addEventListener("click", e => {
 $("more").addEventListener("click", e => {
   const b = e.target.closest("button[data-go]"); $("more").hidden = true; if (!b) return; const g = b.dataset.go;
   if (g === "share") return openShare(1);
+  if (g === "film") return openFilm();
   if (g === "theme") return $("theme-btn").click();
   if (g === "layers") { setSheet("peek"); return toggleLay(true) }
   if (g === "home") { setSheet("peek"); return $("b-home").click() }
