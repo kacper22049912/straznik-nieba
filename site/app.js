@@ -41,18 +41,18 @@ const SVG = {
   unknown: '<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2.2"/><path fill="currentColor" d="M11 15.5h2v2h-2zm1-9.2c1.9 0 3.2 1.1 3.2 2.7 0 1.3-.8 2-1.6 2.5-.6.4-.7.6-.7 1.3v.4h-1.9v-.6c0-1.2.5-1.8 1.3-2.3.6-.4.9-.7.9-1.2 0-.6-.5-1-1.2-1-.8 0-1.3.5-1.4 1.2H8.8c.1-1.8 1.4-3 3.2-3z"/>'
 };
 const TYPES = {
-  uav: { n: "Dron uderzeniowy", s: "SHAHED", c: "#ff3b4e" }, recon: { n: "Dron rozpoznawczy", s: "ZWIAD", c: "#ff8a3d" },
-  missile: { n: "Pocisk manewrujący", s: "RAKIETA", c: "#ffb020" }, ballistic: { n: "Pocisk balistyczny", s: "BALIST.", c: "#ff4fd8" },
-  kab: { n: "Bomba szybująca KAB", s: "KAB", c: "#ffe14d" }, mig31k: { n: "MiG-31K w powietrzu", s: "MiG-31K", c: "#b18cff" },
-  unknown: { n: "Nieznany obiekt", s: "OBIEKT", c: "#9aa7bd" }
+  uav: { n: "Dron uderzeniowy", s: "Shahed", c: "#ff6257" }, recon: { n: "Dron rozpoznawczy", s: "Zwiad", c: "#ff9a5c" },
+  missile: { n: "Pocisk manewrujący", s: "Pocisk", c: "#ffb340" }, ballistic: { n: "Pocisk balistyczny", s: "Balistyczny", c: "#ef86e6" },
+  kab: { n: "Bomba szybująca KAB", s: "KAB", c: "#ead75f" }, mig31k: { n: "MiG-31K w powietrzu", s: "MiG-31K", c: "#b18cff" },
+  unknown: { n: "Nieznany obiekt", s: "Obiekt", c: "#9aa7bd" }
 };
-const LIGHT_TYPE = { uav: "#e0213a", recon: "#d4631a", missile: "#c77700", ballistic: "#c42aa6", kab: "#a88a00", mig31k: "#7a4fd6", unknown: "#5f6f8c" };
+const LIGHT_TYPE = { uav: "#cf2436", recon: "#d4631a", missile: "#b56a00", ballistic: "#a83295", kab: "#857000", mig31k: "#7a4fd6", unknown: "#5f6f8c" };
 const themeSetting = () => document.documentElement.dataset.theme || "auto";
 const isLight = () => themeSetting() === "light" || (themeSetting() === "auto" && matchMedia("(prefers-color-scheme: light)").matches);
 const TM = t => { const m = TYPES[t] || TYPES.unknown; return isLight() ? { ...m, c: LIGHT_TYPE[t] || LIGHT_TYPE.unknown } : m };
 const PALS = {
-  dark: { nei: { UA: "#0f1c30", BY: "#131a2b", RU: "#151829" }, land: "#0c1626", line: "#1a2840", lineX: "#2c2f48", obl: "#203152", pl: "#0e1d35", plLine: "#ffffff", glow: .08, rad: "56,225,255", hist: "255,190,80", text: "#ffffff", sub: "#cfe0f5", labelBg: "rgba(5,11,22,.85)", flow: "#ffffff", meta: "#050b16" },
-  light: { nei: { UA: "#f6eef0", BY: "#eceff5", RU: "#eaecf3" }, land: "#f4f7fb", line: "#c2cede", lineX: "#cdbfc9", obl: "#d3dce8", pl: "#ffffff", plLine: "#13233d", glow: .1, rad: "3,120,150", hist: "190,110,0", text: "#0b1a2e", sub: "#33435d", labelBg: "rgba(255,255,255,.94)", flow: "#0b1a2e", meta: "#e7edf5" }
+  dark: { nei: { UA: "#1b2b3c", BY: "#182532", RU: "#182532" }, land: "#172432", line: "#26374a", lineX: "#2f4257", obl: "#25374a", pl: "#26394f", plLine: "#f4f7fa", glow: .1, rad: "124,196,255", hist: "255,190,80", text: "#ffffff", sub: "#cfdcea", labelBg: "rgba(14,24,36,.92)", flow: "#ffffff", meta: "#142130" },
+  light: { nei: { UA: "#f7f5ee", BY: "#ecefec", RU: "#ecefec" }, land: "#f0f2ee", line: "#c5d0d8", lineX: "#b9c5cf", obl: "#d8dfe0", pl: "#ffffff", plLine: "#26394f", glow: .1, rad: "19,96,168", hist: "170,100,0", text: "#132233", sub: "#4a5d72", labelBg: "rgba(255,255,255,.95)", flow: "#132233", meta: "#ffffff" }
 };
 const P = () => isLight() ? PALS.light : PALS.dark;
 const icon = (t, rot) => `<svg viewBox="0 0 24 24"${rot != null ? ` style="transform:rotate(${Math.round(rot)}deg)"` : ""}>${SVG[t] || SVG.unknown}</svg>`;
@@ -88,7 +88,7 @@ map.on("zoomend", updStreets);
 const svgR = L.svg({ padding: .3 });
 const HOME = () => mobile() ? [[48.4, 14.1], [54.9, 30.8]] : [[45.6, 13.8], [55.2, 38.5]];
 const cssPx = n => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(n)) || 0;
-const homePad = () => ({ paddingTopLeft: [0, (cssPx("--hud-b") || 100) + 4], paddingBottomRight: [mobile() ? 0 : innerWidth <= 1180 ? 345 : 390, mobile() ? cssPx("--peek") + cssPx("--tl") + 22 : 110] });
+const homePad = () => ({ paddingTopLeft: [mobile() ? 0 : 20, mobile() ? (cssPx("--hud-b") || 100) + 4 : 20], paddingBottomRight: [mobile() ? 0 : 64, mobile() ? cssPx("--peek") + cssPx("--tl") + 22 : 124] });
 // wysokość górnego paska: baner i dopasowanie mapy zaczynają się pod nim
 function measureHud() { const t = document.querySelector(".hud.top"); if (t) document.documentElement.style.setProperty("--hud-b", Math.round(t.getBoundingClientRect().bottom) + "px") }
 measureHud(); new ResizeObserver(measureHud).observe(document.querySelector(".hud.top"));
@@ -104,10 +104,10 @@ for (const [k, polys] of Object.entries(G)) { if (k === "PL") continue; base.nei
 for (const o of UA.oblasts) base.obl.push(L.polygon(o.g, { weight: .8, fill: false, interactive: false }).addTo(map));
 if (G.PL) {
   base.pl = [L.polygon(G.PL, { stroke: false, fillOpacity: 1, interactive: false }).addTo(map),
-    L.polygon(G.PL, { color: "#ff3b4e", weight: 18, opacity: .08, fill: false, interactive: false }).addTo(map),
-    L.polygon(G.PL, { color: "#ff3b4e", weight: 7, opacity: .18, fill: false, interactive: false }).addTo(map),
+    L.polygon(G.PL, { color: "#ff3b4e", weight: 14, opacity: .06, fill: false, interactive: false }).addTo(map),
+    L.polygon(G.PL, { color: "#ff3b4e", weight: 6, opacity: .16, fill: false, interactive: false }).addTo(map),
     L.polygon(G.PL, { weight: 2.6, opacity: .95, fill: false, interactive: false }).addTo(map),
-    L.polygon(G.PL, { color: "#ff3b4e", weight: 1.6, opacity: 1, fill: false, interactive: false, renderer: svgR, className: "pl-march" }).addTo(map)];
+    L.polygon(G.PL, { color: "#ff5252", weight: .9, opacity: .9, fill: false, interactive: false }).addTo(map)];
 }
 function styleBase() {
   const p = P();
@@ -118,7 +118,7 @@ function styleBase() {
 }
 styleBase(); baseReady = true; updStreets();
 const label = (ll, html, cls) => L.marker(ll, { interactive: false, keyboard: false, icon: L.divIcon({ className: "", html: `<div class="${cls}">${html}</div>`, iconSize: null, iconAnchor: [3, 7] }) });
-[["POLSKA", 52.1, 18.2, "country pl"], ["UKRAINA", 49.0, 30.5, "country"], ["BIAŁORUŚ", 53.5, 27.8, "country"], ["LITWA", 55.35, 24.0, "country"], ["ROSJA", 54.95, 21.3, "country"], ["SŁOWACJA", 48.75, 19.3, "country"], ["CZECHY", 49.75, 15.3, "country"], ["MOŁDAWIA", 47.2, 28.4, "country"]]
+[["Polska", 52.72, 18.75, "country pl"], ["Ukraina", 49.0, 30.5, "country"], ["Białoruś", 53.5, 27.8, "country"], ["Litwa", 55.35, 24.0, "country"], ["Rosja", 54.95, 21.3, "country"], ["Słowacja", 48.75, 19.3, "country"], ["Czechy", 49.75, 15.3, "country"], ["Mołdawia", 47.2, 28.4, "country"]]
   .forEach(([t, a, b, c]) => label([a, b], t, c).addTo(map));
 const CITIES = [["Warszawa", 52.23, 21.01, 1], ["Kraków", 50.06, 19.94, 1], ["Gdańsk", 54.35, 18.65, 1], ["Wrocław", 51.11, 17.03, 1], ["Poznań", 52.41, 16.93, 1], ["Łódź", 51.76, 19.46, 1],
   ["Lublin", 51.25, 22.57, 1], ["Rzeszów", 50.04, 22.0, 1], ["Białystok", 53.13, 23.16, 1], ["Olsztyn", 53.78, 20.49, 1], ["Kielce", 50.87, 20.63, 1], ["Szczecin", 53.43, 14.55, 1], ["Katowice", 50.26, 19.02, 1], ["Bydgoszcz", 53.12, 18.0, 1],
@@ -153,23 +153,21 @@ function frame(ts) {
   const s = map.getSize(); cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, s.x, s.y);
   const hist = mode === "hist", PP = P(), RCOL = hist ? PP.hist : PP.rad;
   const c = map.latLngToContainerPoint(RC), edge = map.latLngToContainerPoint(move(RC, 90, RANGE)); const rad = Math.abs(edge.x - c.x);
-  cx.lineWidth = 1; cx.font = "500 10px 'JetBrains Mono',monospace";
-  for (let k = 100; k <= RANGE; k += 100) {
-    const r = rad * k / RANGE; cx.beginPath(); cx.arc(c.x, c.y, r, 0, 7); cx.strokeStyle = `rgba(${RCOL},${k % 300 === 0 ? .22 : .1})`; cx.setLineDash(k % 300 === 0 ? [] : [2, 5]); cx.stroke();
-    if (r > 40) { cx.fillStyle = `rgba(${RCOL},.45)`; cx.fillText(k + " km", c.x + 4, c.y - r - 4) }
+  cx.lineWidth = 1; cx.font = "500 11px 'Sofia Sans Semi Condensed',sans-serif";
+  for (let k = 200; k <= RANGE; k += 200) {
+    const r = rad * k / RANGE; cx.beginPath(); cx.arc(c.x, c.y, r, 0, 7); cx.strokeStyle = `rgba(${RCOL},.16)`; cx.stroke();
+    if (r > 40) { cx.fillStyle = `rgba(${RCOL},.6)`; cx.fillText(k + " km", c.x + 4, c.y - r - 5) }
   }
-  cx.setLineDash([]); cx.strokeStyle = `rgba(${RCOL},.12)`; cx.beginPath(); cx.moveTo(c.x - rad, c.y); cx.lineTo(c.x + rad, c.y); cx.moveTo(c.x, c.y - rad); cx.lineTo(c.x, c.y + rad); cx.stroke();
-  for (let a = 0; a < 360; a += 10) { const r2 = rad - (a % 30 ? 5 : 11); cx.beginPath(); cx.moveTo(c.x + Math.sin(a * R) * rad, c.y - Math.cos(a * R) * rad); cx.lineTo(c.x + Math.sin(a * R) * r2, c.y - Math.cos(a * R) * r2); cx.strokeStyle = `rgba(${RCOL},.35)`; cx.stroke() }
   const ang = reduce ? 0 : ((ts % PERIOD) / PERIOD) * 360;
   if (!reduce && cx.createConicGradient) {
     const g = cx.createConicGradient((ang - 90) * R - 1.1, c.x, c.y);
-    g.addColorStop(0, `rgba(${RCOL},0)`); g.addColorStop(.17, `rgba(${RCOL},.16)`); g.addColorStop(.175, `rgba(${RCOL},0)`); g.addColorStop(1, `rgba(${RCOL},0)`);
+    g.addColorStop(0, `rgba(${RCOL},0)`); g.addColorStop(.17, `rgba(${RCOL},.1)`); g.addColorStop(.175, `rgba(${RCOL},0)`); g.addColorStop(1, `rgba(${RCOL},0)`);
     cx.fillStyle = g; cx.beginPath(); cx.arc(c.x, c.y, rad, 0, 7); cx.fill();
-    cx.beginPath(); cx.moveTo(c.x, c.y); cx.lineTo(c.x + Math.sin(ang * R) * rad, c.y - Math.cos(ang * R) * rad); cx.strokeStyle = `rgba(${RCOL},.8)`; cx.lineWidth = 1.5; cx.shadowColor = `rgb(${RCOL})`; cx.shadowBlur = 12; cx.stroke(); cx.shadowBlur = 0;
+    cx.beginPath(); cx.moveTo(c.x, c.y); cx.lineTo(c.x + Math.sin(ang * R) * rad, c.y - Math.cos(ang * R) * rad); cx.strokeStyle = `rgba(${RCOL},.45)`; cx.lineWidth = 1.2; cx.stroke();
   }
   drawAllTracks(); drawRoute(ts); if (mode === "live") drawMil(PP);
   for (const t of view) {
-    if (t.areaOnly) continue; const col = TM(t.type).c, isSel = selected === t.id;
+    if (t.areaOnly || !shown(t)) continue; const col = TM(t.type).c, isSel = selected === t.id;
     const pts = (t.trail || []).map(q => map.latLngToContainerPoint([q.lat, q.lon]));
     if (mode === "live") for (const c of crumbs.get(t.id) || []) if (c[0] > (t.trailT || 0)) pts.push(map.latLngToContainerPoint([c[1], c[2]]));
     const here = map.latLngToContainerPoint(t.pos); pts.push(here);
@@ -177,26 +175,26 @@ function frame(ts) {
       cx.lineCap = "round"; cx.lineJoin = "round";
       // obramowanie, żeby trasa była widoczna także na czerwonych obszarach alarmów
       cx.beginPath(); cx.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) cx.lineTo(pts[i].x, pts[i].y);
-      cx.strokeStyle = isLight() ? "rgba(255,255,255,.9)" : "rgba(3,8,18,.85)"; cx.lineWidth = isSel ? 7 : 5.5; cx.stroke();
+      cx.strokeStyle = isLight() ? "rgba(255,255,255,.9)" : "rgba(14,24,36,.7)"; cx.lineWidth = isSel ? 7 : 4; cx.stroke();
       for (let i = 1; i < pts.length; i++) {
         const f = i / (pts.length - 1); cx.beginPath(); cx.moveTo(pts[i - 1].x, pts[i - 1].y); cx.lineTo(pts[i].x, pts[i].y);
-        cx.strokeStyle = col; cx.globalAlpha = .15 + .75 * f; cx.lineWidth = (isSel ? 2 : 1) + 2.4 * f; cx.shadowColor = col; cx.shadowBlur = 12 * f; cx.stroke()
+        cx.strokeStyle = col; cx.globalAlpha = .15 + .75 * f; cx.lineWidth = (isSel ? 2 : 1) + 2.4 * f; cx.stroke()
       }
       for (let i = 0; i < pts.length - 1; i++) { cx.beginPath(); cx.arc(pts[i].x, pts[i].y, 1.8, 0, 7); cx.fillStyle = col; cx.globalAlpha = .5; cx.fill() }
       cx.globalAlpha = 1; cx.shadowBlur = 0;
-      if (!reduce) { cx.setLineDash([3, 13]); cx.lineDashOffset = -ts / 40; cx.beginPath(); cx.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) cx.lineTo(pts[i].x, pts[i].y); cx.strokeStyle = PP.flow; cx.globalAlpha = .55; cx.lineWidth = 1.3; cx.stroke(); cx.setLineDash([]); cx.lineDashOffset = 0; cx.globalAlpha = 1 }
+      if (!reduce && isSel) { cx.setLineDash([3, 13]); cx.lineDashOffset = -ts / 40; cx.beginPath(); cx.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) cx.lineTo(pts[i].x, pts[i].y); cx.strokeStyle = PP.flow; cx.globalAlpha = .55; cx.lineWidth = 1.3; cx.stroke(); cx.setLineDash([]); cx.lineDashOffset = 0; cx.globalAlpha = 1 }
     }
     if (t.hdg != null && !t.advisory) {
       const len = t.speed ? t.speed / (isSel ? 2 : 6) : 25, ahead = map.latLngToContainerPoint(move(t.pos, t.hdg, len));
       cx.setLineDash([4, 6]); cx.beginPath(); cx.moveTo(here.x, here.y); cx.lineTo(ahead.x, ahead.y); cx.strokeStyle = col; cx.globalAlpha = isSel ? .95 : .65; cx.lineWidth = isSel ? 1.8 : 1.2; cx.stroke(); cx.setLineDash([]); cx.globalAlpha = 1;
       if (isSel && t.speed) for (let m = 5; m <= 30; m += 5) {
         const q = map.latLngToContainerPoint(move(t.pos, t.hdg, t.speed * m / 60)); cx.beginPath(); cx.arc(q.x, q.y, m % 10 ? 2.5 : 3.5, 0, 7); cx.fillStyle = col; cx.fill();
-        if (m % 10 === 0) { cx.fillStyle = PP.text; cx.font = "600 10px 'JetBrains Mono',monospace"; cx.fillText(`+${m} min`, q.x + 7, q.y + 3) }
+        if (m % 10 === 0) { cx.fillStyle = PP.text; cx.font = "600 11.5px 'Sofia Sans Semi Condensed',sans-serif"; cx.fillText(`+${m} min`, q.x + 7, q.y + 3) }
       }
     }
     if (!reduce) {
       const ta = (Math.atan2(here.x - c.x, -(here.y - c.y)) / R + 360) % 360, since = ((ang - ta) + 360) % 360;
-      if (since < 120) { const a = 1 - since / 120; cx.beginPath(); cx.arc(here.x, here.y, 8 + 18 * (1 - a), 0, 7); cx.fillStyle = col; cx.globalAlpha = .35 * a; cx.shadowColor = col; cx.shadowBlur = 20; cx.fill(); cx.globalAlpha = 1; cx.shadowBlur = 0 }
+      if (since < 120) { const a = 1 - since / 120; cx.beginPath(); cx.arc(here.x, here.y, 8 + 18 * (1 - a), 0, 7); cx.fillStyle = col; cx.globalAlpha = .28 * a; cx.fill(); cx.globalAlpha = 1; cx.shadowBlur = 0 }
     }
   }
 }
@@ -342,7 +340,7 @@ function drawRoute(ts) {
   const col = TM(route.type).c, P = route.pts.map(p => map.latLngToContainerPoint([p[1], p[2]]));
   cx.setLineDash([2, 5]); cx.beginPath(); cx.moveTo(P[0].x, P[0].y); for (const q of P) cx.lineTo(q.x, q.y); cx.strokeStyle = col; cx.globalAlpha = .5; cx.lineWidth = 1.5; cx.stroke(); cx.setLineDash([]); cx.globalAlpha = 1;
   cx.beginPath(); cx.arc(P[0].x, P[0].y, 4, 0, 7); cx.strokeStyle = col; cx.lineWidth = 2; cx.stroke();
-  const PP = isLight() ? PALS.light : PALS.dark; cx.fillStyle = PP.sub; cx.font = "600 10px 'JetBrains Mono',monospace"; cx.fillText("start " + hm(route.pts[0][0]), P[0].x + 7, P[0].y - 6);
+  const PP = isLight() ? PALS.light : PALS.dark; cx.fillStyle = PP.sub; cx.font = "600 11.5px 'Sofia Sans Semi Condensed',sans-serif"; cx.fillText("start " + hm(route.pts[0][0]), P[0].x + 7, P[0].y - 6);
   if (!replay) return;
   const dur = replay.dur, p = Math.min(1, (ts - replay.start) / dur);
   if (ts - replay.start > dur + 1800) { replay = null; renderDetail(); return }
@@ -357,7 +355,7 @@ function drawRoute(ts) {
   cx.save(); cx.translate(H.x, H.y); cx.rotate(ang); cx.beginPath(); cx.moveTo(0, -11); cx.lineTo(7, 8); cx.lineTo(0, 4); cx.lineTo(-7, 8); cx.closePath();
   cx.fillStyle = col; cx.shadowColor = col; cx.shadowBlur = 20; cx.fill(); cx.restore(); cx.shadowBlur = 0;
   cx.beginPath(); cx.arc(H.x, H.y, 16 + 6 * Math.sin(ts / 120), 0, 7); cx.strokeStyle = col; cx.globalAlpha = .5; cx.lineWidth = 1.5; cx.stroke(); cx.globalAlpha = 1;
-  const lbl = hm(tt); cx.font = "700 12px 'JetBrains Mono',monospace"; const w = cx.measureText(lbl).width + 12;
+  const lbl = hm(tt); cx.font = "700 12px 'Sofia Sans Semi Condensed',sans-serif"; const w = cx.measureText(lbl).width + 12;
   cx.fillStyle = PP.labelBg; cx.fillRect(H.x + 16, H.y - 26, w, 20); cx.strokeStyle = col; cx.lineWidth = 1; cx.strokeRect(H.x + 16, H.y - 26, w, 20);
   cx.fillStyle = PP.text; cx.fillText(lbl, H.x + 22, H.y - 12)
 }
@@ -477,7 +475,7 @@ function recompute() {
   }
   view.sort((a, b) => (a.dist ?? 1e9) - (b.dist ?? 1e9));
   if (selected && !view.some(o => o.id === selected)) select(null, true);
-  renderMarkers(); renderList(); renderStats(); renderDetail(); evalLevel();
+  renderMarkers(); renderList(); renderNear(); renderStats(); renderDetail(); evalLevel();
 }
 const fmtAgo = iso => { const s = ((mode === "hist" ? histTime : Date.now()) - Date.parse(iso)) / 1000; if (!isFinite(s)) return ""; if (s < 60) return "przed chwilą"; if (s < 3600) return Math.round(s / 60) + " min temu"; return Math.round(s / 3600) + " godz. temu" };
 const OBL_PL = { "Вінницька": "winnicki", "Волинська": "wołyński", "Дніпропетровська": "dniepropetrowski", "Донецька": "doniecki", "Житомирська": "żytomierski", "Закарпатська": "zakarpacki", "Запорізька": "zaporoski", "Івано-Франківська": "iwanofrankiwski", "Київська": "kijowski", "Кіровоградська": "kirowohradzki", "Луганська": "ługański", "Львівська": "lwowski", "Миколаївська": "mikołajowski", "Одеська": "odeski", "Полтавська": "połtawski", "Рівненська": "rówieński", "Сумська": "sumski", "Тернопільська": "tarnopolski", "Харківська": "charkowski", "Херсонська": "chersoński", "Хмельницька": "chmielnicki", "Черкаська": "czerkaski", "Чернівецька": "czerniowiecki", "Чернігівська": "czernihowski" };
@@ -531,15 +529,58 @@ function patchMarker(mk, o, cls, m, h, lbl) {
   const e = etaMain(o), ek = e ? e.k + e.t : "";
   if (mk._e !== ek) { const b = el.querySelector(".eta"), i = b.firstElementChild; b.hidden = !e; b.classList.toggle("me", !!e && e.k === "me"); i.dataset.eta = e ? e.t : ""; if (e) i.textContent = fmtEta(e.t); mk._e = ek }
 }
+/* ---------- filtr typów: ukrywa resztę na mapie, liście i skali; obiekty groźne dla Polski widać zawsze ---------- */
+let flt = null, sortBy = store.get("sort", "near");
+const FGROUP = { uav: "uav", recon: "uav", missile: "mis", ballistic: "bal", kab: "kab" };
+const isHot = o => !o.areaOnly && !o.advisory && (o.inPL || o.dist < thr || o.toPL);
+const shown = o => !flt || FGROUP[o.type] === flt || isHot(o);
+const FLT_N = { uav: "drony", mis: "pociski manewrujące", bal: "pociski balistyczne", kab: "bomby KAB" };
+function setFilter(k) {
+  flt = flt === k ? null : k;
+  for (const b of document.querySelectorAll("[data-flt]")) b.setAttribute("aria-pressed", b.dataset.flt === flt);
+  $("flt-x").hidden = !flt; if (flt) $("flt-x").textContent = `Tylko ${FLT_N[flt]} ✕`;
+  renderMarkers(); renderList(); renderNear()
+}
+for (const b of document.querySelectorAll("[data-flt]")) b.onclick = () => setFilter(b.dataset.flt);
+$("flt-x").onclick = () => setFilter(flt);
+const syncSort = () => { for (const b of $("sort").children) b.setAttribute("aria-pressed", b.dataset.s === sortBy) }; syncSort();
+$("sort").onclick = e => { const b = e.target.closest("button"); if (!b) return; sortBy = b.dataset.s; store.set("sort", sortBy); syncSort(); renderList() };
+
+/* ---------- skala zbliżenia: każdy obiekt jako punkt na osi odległości od granicy ---------- */
+const NEAR_MAX = 1200; let nearPts = [];
+function renderNear() {
+  const svg = $("near-svg"), W = svg.clientWidth, H = svg.clientHeight; if (!W) return;
+  const L0 = 30, base = H - 17, r = mobile() ? 2.5 : 3, X = d => L0 + 5 + (W - L0 - 14) * Math.sqrt(Math.min(d, NEAR_MAX) / NEAR_MAX);
+  let s = `<rect x="0" y="4" width="${L0}" height="${(base - 4) / 2}" fill="#f4f7fa"/><rect x="0" y="${4 + (base - 4) / 2}" width="${L0}" height="${(base - 4) / 2}" fill="#d8283c"/><rect x="0" y="4" width="${L0}" height="${base - 4}" class="nb"/>`;
+  s += `<rect x="${L0}" y="4" width="${X(thr) - L0}" height="${base - 4}" class="nz"/>${X(thr) - L0 > 84 ? `<text x="${L0 + 8}" y="17">próg ${thr} km</text>` : ""}<line x1="${L0}" x2="${W}" y1="${base}" y2="${base}" class="na"/><text x="${L0 / 2}" y="${H - 3}" text-anchor="middle">Polska</text>`;
+  for (const d of W < 330 ? [100, 400, 1000] : [50, 200, 500, 1000]) s += `<line x1="${X(d)}" x2="${X(d)}" y1="${base}" y2="${base + 4}" class="na"/><text x="${X(d)}" y="${H - 3}" text-anchor="middle">${d}${d === 1000 ? " km" : ""}</text>`;
+  const cols = new Map(); nearPts = [];
+  const list = view.filter(o => o.dist != null && !o.advisory && o.status !== "stale" && shown(o));
+  for (const o of list) {
+    const x = o.inPL ? L0 / 2 : X(o.dist), k = Math.round(x / (2 * r + .5)), n = cols.get(k) || 0; cols.set(k, n + 1);
+    const room = Math.max(1, Math.floor((base - 6) / (2 * r + .5))), y = base - r - 1.5 - (n % room) * (2 * r + .5), px = o.inPL ? x : Math.max(x, L0 + r + 2);
+    nearPts.push([px, y, o.id]); const hot = isHot(o);
+    s += `<circle cx="${px.toFixed(1)}" cy="${y.toFixed(1)}" r="${selected === o.id ? r + 2 : hot ? r + 1 : r}" fill="${TM(o.type).c}"${selected === o.id || o.inPL ? ' class="ns"' : ""}/>`
+  }
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = s;
+  svg.setAttribute("aria-label", list.length ? `Odległość od granicy Polski: ${list.length} obiektów, najbliższy ${Math.round(list[0].dist)} km` : "Brak obiektów na skali odległości")
+}
+$("near-svg").addEventListener("click", e => {
+  const b = e.currentTarget.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; let m = 22, id = null;
+  for (const [px, py, i] of nearPts) { const d = Math.hypot(px - x, (py - y) * .6); if (d < m) { m = d; id = i } }
+  if (id) select(id)
+});
+new ResizeObserver(() => { if (live.haveData) renderNear() }).observe($("near"));
+
 function renderMarkers() {
   const seen = new Set(); areaLayer.clearLayers();
   for (const o of view) {
-    const m = TM(o.type);
+    if (!shown(o)) continue; const m = TM(o.type);
     if (o.areaOnly) { const ob = OBL_BY_NAME.get(o.region); if (ob) L.polygon(ob.g, { renderer: svgR, className: "area-hatch", color: m.c, weight: 2, dashArray: "6 6", fillColor: m.c, fillOpacity: .1 }).bindTooltip(tipHTML(o), { className: "tip", sticky: true }).on("click", () => select(o.id)).addTo(areaLayer); continue }
     seen.add(o.id); const hot = !o.advisory && (o.inPL || o.dist < thr || o.toPL);
-    const h = o.hdg ?? 0, lbl = `${m.s}${o.dist < 600 ? " · " + (o.inPL ? "NAD RP" : Math.round(o.dist) + " km") : ""}`;
+    const h = o.hdg ?? 0, lbl = `${m.s}${o.dist < 600 ? " · " + (o.inPL ? "nad Polską" : Math.round(o.dist) + " km") : ""}`;
     const sk = (o.state || {}).k;
-    const cls = `tk tk-${o.type}${hot && sk !== "old" && sk !== "killed" ? " hot" : ""}${o.advisory ? " adv" : ""}${o.status === "stale" || sk === "old" ? " stale" : ""}${sk === "killed" ? " killed" : ""}${o.lifecycle === "uncertain" ? " unc" : ""}${o.hdg == null ? " nohdg" : ""}${selected === o.id ? " sel" : ""}${o.inPL ? " inpl" : ""}`;
+    const cls = `tk tk-${o.type}${hot && sk !== "old" && sk !== "killed" ? " hot" : ""}${o.advisory ? " adv" : ""}${o.status === "stale" || sk === "old" ? " stale" : ""}${sk === "killed" ? " killed" : ""}${o.lifecycle === "uncertain" ? " unc" : ""}${o.hdg == null ? " nohdg" : ""}${selected === o.id ? " sel" : ""}${o.inPL ? " inpl" : ""}${!hot && selected !== o.id ? " far" : ""}`;
     let mk = markers.get(o.id);
     if (!mk) { mk = L.marker(o.pos, { keyboard: false, riseOnHover: true, icon: L.divIcon({ className: "tkw", html: `<div class="${cls} new"><i class="lock"></i><div class="cone"></div><div class="plate"><svg viewBox="0 0 24 24"></svg></div><span class="cnt"></span><span class="kx"></span><em></em><b class="eta" hidden><i data-eta></i></b></div>`, iconSize: [46, 46], iconAnchor: [23, 23] }) }).bindTooltip("", { className: "tip", direction: "top", offset: [0, -18] }).on("click", () => select(o.id)).addTo(tkLayer); mk._rot = h; setTimeout(() => { const e = mk.getElement(); e && e.firstChild && e.firstChild.classList.remove("new") }, 1800); markers.set(o.id, mk) }
     else mk.setLatLng(o.pos);
@@ -567,22 +608,23 @@ map.on("click", () => { if (selected) select(null) });
 
 /* ---------- panel ---------- */
 function renderList() {
-  const pts = view.filter(o => !o.areaOnly), area = view.filter(o => o.areaOnly);
-  $("n-list").textContent = (live.haveData || mode === "hist") ? `${pts.length + area.length} w powietrzu` : "—";
+  const V = view.filter(shown), pts = V.filter(o => !o.areaOnly), area = V.filter(o => o.areaOnly);
+  if (sortBy === "new") pts.sort((a, b) => (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0));
+  $("n-list").textContent = (live.haveData || mode === "hist") ? `${pts.length + area.length} ${pts.length + area.length === 1 ? "obiekt" : "obiektów"}` : "—";
   if (!live.haveData && mode !== "hist") return;
   const rows = pts.slice(0, 25).map(o => {
     const m = TM(o.type), hot = !o.advisory && (o.inPL || o.dist < thr || o.toPL);
     return `<button class="it${hot ? " hot" : ""}${selected === o.id ? " sel" : ""}" data-id="${esc(o.id)}" style="--c:${m.c}"><span class="ic">${icon(o.type, o.hdg)}</span>
       <span class="t">${m.n}${o.count > 1 ? " ×" + o.count : ""}${o.inPL ? '<span class="tag pl">nad RP</span>' : o.toPL ? '<span class="tag pl">kurs na RP</span>' : ""}${o.advisory ? '<span class="tag adv">obserwacja</span>' : ""}</span>
-      <span class="d">${o.inPL ? "0" : Math.round(o.dist)} km${etaMain(o) ? `<small class="eta-l${etaMain(o).k === "me" ? " me" : ""}" title="${etaMain(o).k === "me" ? "Szacowany czas dolotu do Ciebie" : "Szacowany czas do granicy RP"}">⏱ <b data-eta="${etaMain(o).t}">${fmtEta(etaMain(o).t)}</b></small>` : ""}</span>
-      <span class="s"><i class="sd" style="--sc:${(o.state || {}).c || "#7b8aa3"}"></i>${esc((o.state || {}).n || "")} · ${esc(place(o))}${o.updatedAt ? " · " + fmtAgo(o.updatedAt) : ""}</span></button>`
+      <span class="d">${o.inPL ? "0" : Math.round(o.dist)} km${etaMain(o) ? `<small class="eta-l${etaMain(o).k === "me" ? " me" : ""}" title="${etaMain(o).k === "me" ? "Szacowany czas dolotu do Ciebie" : "Szacowany czas do granicy RP"}"><b data-eta="${etaMain(o).t}">${fmtEta(etaMain(o).t)}</b></small>` : ""}</span>
+      <span class="s" title="${esc((o.state || {}).n || "")}"><i class="sd" style="--sc:${(o.state || {}).c || "#7b8aa3"}"></i>${esc(place(o))}${o.updatedAt ? ", " + fmtAgo(o.updatedAt) : ""}</span></button>`
   });
   for (const o of area.slice(0, 8)) { const m = TM(o.type); rows.push(`<button class="it" data-id="${esc(o.id)}" style="--c:${m.c}"><span class="ic">${icon(o.type)}</span><span class="t">${m.n}${o.count > 1 ? " ×" + o.count : ""}<span class="tag area">tylko obwód</span></span><span class="d">—</span><span class="s">${esc(plRegion(o.region))}${o.updatedAt ? " · " + fmtAgo(o.updatedAt) : ""}</span></button>`) }
-  $("list").innerHTML = rows.join("") || '<span class="empty">Brak aktywnych zagrożeń w powietrzu.</span>';
+  $("list").innerHTML = rows.join("") || `<span class="empty">${flt ? "Nie ma teraz obiektów tego typu." : "Brak aktywnych zagrożeń w powietrzu."}</span>`;
 }
 $("list").addEventListener("click", e => { const b = e.target.closest(".it"); if (b) select(b.dataset.id) });
 function compass(h, c) {
-  return `<svg class="compass" viewBox="0 0 56 56"><circle cx="28" cy="28" r="25" fill="rgba(0,0,0,.3)" stroke="rgba(120,170,255,.3)"/>${[0, 90, 180, 270].map((a, i) => `<text x="${28 + Math.sin(a * R) * 19}" y="${28 - Math.cos(a * R) * 19 + 3}" fill="#5f6f8c" font-size="8" font-family="JetBrains Mono" text-anchor="middle">${"NESW"[i]}</text>`).join("")}${h == null ? "" : `<path d="M28 9 32 30 28 27 24 30Z" fill="${c}" transform="rotate(${h} 28 28)"/>`}<circle cx="28" cy="28" r="2.5" fill="#eaf1fb"/></svg>`
+  return `<svg class="compass" viewBox="0 0 56 56"><circle cx="28" cy="28" r="25" fill="rgba(0,0,0,.3)" stroke="rgba(120,170,255,.3)"/>${[0, 90, 180, 270].map((a, i) => `<text x="${28 + Math.sin(a * R) * 19}" y="${28 - Math.cos(a * R) * 19 + 3}" fill="#5f6f8c" font-size="8" font-family="Sofia Sans" text-anchor="middle">${"NESW"[i]}</text>`).join("")}${h == null ? "" : `<path d="M28 9 32 30 28 27 24 30Z" fill="${c}" transform="rotate(${h} 28 28)"/>`}<circle cx="28" cy="28" r="2.5" fill="#eaf1fb"/></svg>`
 }
 function renderDetail() {
   const o = view.find(x => x.id === selected); $("detail-sec").hidden = !o; if (!o) return;
@@ -613,9 +655,9 @@ function setStat(id, v) { const el = $(id); el.textContent = v; el.parentElement
 function renderStats() {
   const c = t => view.filter(o => o.type === t && !o.advisory).reduce((a, o) => a + (o.count > 1 ? o.count : 1), 0);
   setStat("s-uav", c("uav") + c("recon")); setStat("s-mis", c("missile")); setStat("s-bal", c("ballistic")); setStat("s-kab", c("kab"));
-  const near = view.find(o => o.dist != null && !o.advisory); setStat("s-near", near ? (near.inPL ? "NAD RP" : Math.round(near.dist) + " km") : "—");
+  const near = view.find(o => o.dist != null && !o.advisory); setStat("s-near", near ? (near.inPL ? "nad Polską" : Math.round(near.dist) + " km") : "—");
   const n = view.length;
-  $("peek-l").innerHTML = near ? `Najbliżej RP: <b>${near.inPL ? "nad Polską" : Math.round(near.dist) + " km"}</b> · ${esc(TM(near.type).s)}` : (live.haveData || mode === "hist") ? "Brak obiektów z pozycją" : "Czekam na dane…";
+  $("peek-l").innerHTML = curTab !== "teraz" ? TAB_N[curTab] : near ? "Lista obiektów" : (live.haveData || mode === "hist") ? "Brak obiektów z pozycją" : "Czekam na dane…";
   $("peek-r").textContent = n ? n + " w powietrzu" : ""
 }
 
@@ -637,7 +679,7 @@ function renderAlerts(n) {
     lastAlertsKey = key; alertLayer.clearLayers();
     for (const a of n.items) {
       const g = a.kind === "r" ? RAION.get(a.key) : OBL.get(a.key); if (!g) continue;
-      L.polygon(g.g, { renderer: svgR, className: a.kind === "r" ? "al-raion" : "al-obl", color: "#ff3b4e", weight: a.kind === "r" ? 1 : 1.4, opacity: .9, fillColor: "#ff3b4e", fillOpacity: a.kind === "r" ? .26 : .22 })
+      L.polygon(g.g, { renderer: svgR, className: a.kind === "r" ? "al-raion" : "al-obl", color: "#ff5252", weight: a.kind === "r" ? .6 : 1, opacity: a.kind === "r" ? .28 : .5, fillColor: "#ff5252", fillOpacity: isLight() ? .13 : .17 })
         .bindTooltip(`<b>${esc(a.kind === "r" ? plRaion(a.name) : plRegion(a.name))}</b>${a.kind === "r" && (a.oblast || (RAION.get(a.key) || {}).o) ? "<br>" + esc(plRegion(a.oblast || RAION.get(a.key).o)) : ""}<br>Alarm lotniczy${a.since ? " od " + hm(a.since) : a.kind === "o" ? " w całym obwodzie" : ""}`, { className: "tip", sticky: true }).addTo(alertLayer)
     }
   }
@@ -732,7 +774,11 @@ function evalLevel() {
   const act = view.filter(o => !o.areaOnly && !o.advisory && o.status !== "stale");
   const inside = act.find(o => o.inPL), close = act.find(o => o.dist < thr), toward = act.find(o => o.toPL && o.dist < thr * 2);
   let l = 0; if (curBorder.length || close || toward || rcbActive) l = 1; if (inside || (close && close.toPL)) l = 2;
-  $("level").dataset.l = l; $("level-t").textContent = ["niskie", "podwyższone", "wysokie"][l];
+  $("level").dataset.l = l;
+  const nr = act.find(o => o.dist != null), nm0 = nr && TM(nr.type).n.toLowerCase(), km0 = nr && Math.round(nr.dist) + " km";
+  if (live.haveData || mode === "hist") $("level-t").textContent = inside ? `${TM(inside.type).n} nad Polską` : close ? `${TM(close.type).n} ${Math.round(close.dist)} km od granicy` : toward ? "Obiekt leci w stronę Polski" : curBorder.length ? "Alarm tuż za granicą" : rcbActive ? "Obowiązuje alert RCB" : "Przy granicy spokojnie";
+  const ob = +$("s-obl").textContent || 0;
+  if (live.haveData || mode === "hist") $("level-s").textContent = (inside ? `Okolice m. ${nearestPLCity(inside.pos)}. Słuchaj komunikatów RCB.` : close ? `${place(close)}.${close.toPL ? " Kurs w stronę Polski." : ""}` : nr ? `Najbliżej: ${nm0}, ${km0} od granicy.` : "Brak obiektów w powietrzu.") + (ob && !inside && !mobile() ? ` Alarm w ${ob} ${ob === 1 ? "obwodzie" : "obwodach"} Ukrainy.` : "");
   if (mode !== "live" || !live.haveData) return;
   for (const o of act) {
     const nm = TM(o.type).n + (o.count > 1 ? " ×" + o.count : "");
@@ -757,7 +803,7 @@ function stamp(src) { $("src").textContent = `Źródło: ${src} · ${new Date().
 function applySnapshot(list) { live.threats.clear(); for (const t of list || []) { live.threats.set(t.id, t); recordObs(t) } const first = !live.haveData; live.haveData = true; if (first) setTimeout(saveLocal, 3000); if (mode === "live") recompute() }
 function fetchJSON(url, ms = 12000) { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); return fetch(url, { signal: c.signal, cache: "no-store" }).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json() }).finally(() => clearTimeout(t)) }
 let source = "none", wsRetry = 0;
-function liveLabel() { if (mode === "live") setLive("on", source === "worker" ? "Na żywo · przez serwer" : "Na żywo · NEPTUN") }
+function liveLabel() { if (mode === "live") setLive("on", source === "worker" ? "Na żywo z NEPTUN, przez serwer" : "Na żywo z NEPTUN") }
 function startWS() {
   return new Promise(res => {
     let ws, done = false; const fail = () => { if (!done) { done = true; res(false) } };
@@ -862,7 +908,7 @@ function renderNews() {
   $("news-n").textContent = items.length ? `${hits.length} upadków/wybuchów · ${items.length} doniesień` : "—";
   if (!WORKER) { $("news").innerHTML = '<span class="empty">Doniesienia są dostępne, gdy działa serwer aplikacji.</span>'; return }
   $("news").innerHTML = items.length ? items.slice(0, 20).map(n => { const k = n.kind || "airspace", m = INC[k] || INC.airspace;
-    return `<a class="nw ${n.impact ? "hit" : ""}" style="--c:${m.c}" href="${esc(n.link)}" target="_blank" rel="noopener"><span class="nk">${incIcon(k)}</span><b>${esc(n.title)}</b><span>${dt(n.t)} · ${esc(n.src)}${n.place ? ` · <span class="pin">📍 ${esc(n.place.name)}${n.place.approx ? " (przybliżone)" : ""}</span>` : ""}</span></a>` }).join("") : '<span class="empty">Brak doniesień o zdarzeniach w Polsce z ostatnich 72 godzin.</span>';
+    return `<a class="nw ${n.impact ? "hit" : ""}" style="--c:${m.c}" href="${esc(n.link)}" target="_blank" rel="noopener"><span class="nk">${incIcon(k)}</span><b>${esc(n.title)}</b><span>${dt(n.t)} · ${esc(n.src)}${n.place ? ` · <span class="pin">${esc(n.place.name)}${n.place.approx ? " (przybliżone)" : ""}</span>` : ""}</span></a>` }).join("") : '<span class="empty">Brak doniesień o zdarzeniach w Polsce z ostatnich 72 godzin.</span>';
   // znaczniki: tylko upadki/wybuchy z ustalonym miejscem, zgrupowane po miejscu
   const groups = new Map();
   for (const n of hits) { if (!n.place || n.t < Date.now() - 48 * 3600e3) continue; const k = n.place.name; const g = groups.get(k) || { name: k, place: n.place, items: [] }; g.items.push(n); if (n.place.how === "village") g.place = n.place; groups.set(k, g) }
@@ -959,10 +1005,10 @@ function drawTrack() {
   bars.forEach((x, i) => {
     if (x.al) { tcx.fillStyle = "rgba(255,59,78,.85)"; tcx.fillRect(i * bw, 4, bw, 2.5) }
     if (!x.v) return; const h = Math.max(2, (base - 10) * x.v / max);
-    tcx.fillStyle = x.near ? "rgba(255,59,78,.85)" : mode === "hist" ? "rgba(255,190,80,.55)" : (isLight() ? "rgba(3,120,150,.55)" : "rgba(56,225,255,.5)"); tcx.fillRect(i * bw + .5, base - h, Math.max(1, bw - 1), h)
+    tcx.fillStyle = x.near ? "rgba(255,59,78,.85)" : mode === "hist" ? "rgba(255,190,80,.55)" : (isLight() ? "rgba(19,96,168,.55)" : "rgba(124,196,255,.5)"); tcx.fillRect(i * bw + .5, base - h, Math.max(1, bw - 1), h)
   });
-  if (!hist.snaps.length) { tcx.fillStyle = isLight() ? "#6b7a92" : "#5f6f8c"; tcx.font = "500 11px 'IBM Plex Sans',sans-serif"; tcx.fillText(WORKER ? "Wczytywanie historii…" : "Historia zapisuje się od otwarcia strony (co minutę)", 8, base / 2 + 6) }
-  tcx.fillStyle = isLight() ? "#6b7a92" : "#5f6f8c"; tcx.font = "500 9px 'JetBrains Mono',monospace";
+  if (!hist.snaps.length) { tcx.fillStyle = isLight() ? "#6b7a92" : "#5f6f8c"; tcx.font = "500 11px 'Sofia Sans',sans-serif"; tcx.fillText(WORKER ? "Wczytywanie historii…" : "Historia zapisuje się od otwarcia strony (co minutę)", 8, base / 2 + 6) }
+  tcx.fillStyle = isLight() ? "#6b7a92" : "#5f6f8c"; tcx.font = "500 11px 'Sofia Sans Semi Condensed',sans-serif";
   const stepH = hist.hours > 6 ? 2 : 1, first = Math.ceil(a / 3600e3 / stepH) * stepH * 3600e3;
   const every = Math.max(1, Math.ceil(40 / (W / ((b - a) / (stepH * 3600e3))))); let n = 0;
   for (let t = first; t < b; t += stepH * 3600e3, n++) { const x = (t - a) / (b - a) * W; tcx.fillRect(x, base, 1, 4); if (n % every === 0) tcx.fillText(hm(t), Math.min(W - 26, x + 3), H - 1) }
@@ -1147,9 +1193,9 @@ function renderStats7() {
   const hrs = Array(24).fill(0), cnt = days.filter(d => d.coverage > .05).length || 1;
   for (const d of days) if (d.coverage > .05) d.hours.forEach((v, h) => hrs[h] += v / cnt);
   const hm2 = Math.max(1, ...hrs); let s2 = `<svg viewBox="0 0 ${W} 80" role="img" aria-label="Aktywność w ciągu doby">`;
-  hrs.forEach((v, h) => { const x = h * (W / 24), hh = 58 * v / hm2; s2 += `<rect x="${x + 1.5}" y="${62 - hh}" width="${W / 24 - 3}" height="${Math.max(1, hh)}" rx="1.5" fill="${v >= hm2 * .66 ? "#ff3b4e" : isLight() ? "#0384a3" : "#38e1ff"}" fill-opacity="${.35 + .65 * v / hm2}"><title>${h}:00 – średnio ${v.toFixed(1)} naraz</title></rect>`; if (h % 3 === 0) s2 += `<text x="${x + W / 48}" y="76" text-anchor="middle">${h}</text>` });
+  hrs.forEach((v, h) => { const x = h * (W / 24), hh = 58 * v / hm2; s2 += `<rect x="${x + 1.5}" y="${62 - hh}" width="${W / 24 - 3}" height="${Math.max(1, hh)}" rx="1.5" fill="${v >= hm2 * .66 ? "#ff3b4e" : isLight() ? "#1360a8" : "#7cc4ff"}" fill-opacity="${.35 + .65 * v / hm2}"><title>${h}:00 – średnio ${v.toFixed(1)} naraz</title></rect>`; if (h % 3 === 0) s2 += `<text x="${x + W / 48}" y="76" text-anchor="middle">${h}</text>` });
   $("st-hours").innerHTML = s2 + "</svg>";
-  $("st-pl").innerHTML = pl.length ? `<div class="pld"><b>Zdarzenia w Polsce w tym okresie</b>${pl.slice(0, 12).map(x => `<a class="nw hit" style="--c:${(INC[x.kind] || INC.debris).c}" href="${esc(x.link)}" target="_blank" rel="noopener"><span class="nk">${incIcon(x.kind || "debris")}</span><b>${esc(x.title)}</b><span>${dt(x.t)}${x.place ? ` · <span class="pin">📍 ${esc(x.place)}</span>` : ""}</span></a>`).join("")}</div>` : "";
+  $("st-pl").innerHTML = pl.length ? `<div class="pld"><b>Zdarzenia w Polsce w tym okresie</b>${pl.slice(0, 12).map(x => `<a class="nw hit" style="--c:${(INC[x.kind] || INC.debris).c}" href="${esc(x.link)}" target="_blank" rel="noopener"><span class="nk">${incIcon(x.kind || "debris")}</span><b>${esc(x.title)}</b><span>${dt(x.t)}${x.place ? ` · <span class="pin">${esc(x.place)}</span>` : ""}</span></a>`).join("")}</div>` : "";
   const partial = days.filter(d => d.coverage < .9).length;
   $("st-note").textContent = `Statystyki liczy serwer z zapisu co minutę i przechowuje 90 dni. ${partial ? "Dni oznaczone „~” mają niepełne dane (serwer działa od 20.11). " : ""}Liczba dronów to suma największych zgłoszonych grup każdego śledzonego obiektu, więc jest przybliżona.`;
 }
@@ -1223,8 +1269,8 @@ async function pollMil() { if (!WORKER) { $("mil").innerHTML = '<span class="emp
 let me = store.get("me", null), meRadius = +store.get("meRadius", 150); const meLayer = L.layerGroup().addTo(map);
 function renderMe() {
   meLayer.clearLayers(); const box = $("me-info");
-  if (!me) { box.textContent = "Lokalizacja wyłączona."; $("me-btn").textContent = "📍 Pokaż moją lokalizację"; $("s-me").parentElement.hidden = true; return }
-  $("me-btn").textContent = "📍 Wyłącz lokalizację"; $("s-me").parentElement.hidden = false; if (typeof drawRings === "function" && LY.rings && !ringLayer.getLayers().length) drawRings();
+  if (!me) { box.textContent = "Lokalizacja wyłączona."; $("me-btn").textContent = "Pokaż moją lokalizację"; $("s-me").parentElement.hidden = true; return }
+  $("me-btn").textContent = "Wyłącz lokalizację"; $("s-me").parentElement.hidden = false; if (typeof drawRings === "function" && LY.rings && !ringLayer.getLayers().length) drawRings();
   L.circle([me.lat, me.lon], { radius: meRadius * 1000, color: "#38a8ff", weight: 1, dashArray: "4 6", fill: false, interactive: false }).addTo(meLayer);
   L.marker([me.lat, me.lon], { keyboard: false, interactive: false, icon: L.divIcon({ className: "", html: '<div class="memk"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }) }).addTo(meLayer);
   const act = view.filter(o => !o.areaOnly && !o.advisory && o.pos).map(o => ({ o, d: km([me.lat, me.lon], o.pos) })).sort((a, b) => a.d - b.d), n = act[0];
@@ -1248,33 +1294,33 @@ async function makeShare(days) {
   let S = stats && stats.days && stDays === days ? stats : null; if (!S && WORKER) try { S = await fetchJSON(`${WORKER}/api/stats?days=${days}`, 30000) } catch (e) { }
   const W = 1080, H = 1350, c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d");
   const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, "#071226"); g.addColorStop(1, "#02060e"); x.fillStyle = g; x.fillRect(0, 0, W, H);
-  x.strokeStyle = "rgba(56,225,255,.08)"; x.lineWidth = 2; for (let r = 120; r < 900; r += 120) { x.beginPath(); x.arc(W * .78, H * .32, r, 0, 7); x.stroke() }
+  x.strokeStyle = "rgba(124,196,255,.08)"; x.lineWidth = 2; for (let r = 120; r < 900; r += 120) { x.beginPath(); x.arc(W * .78, H * .32, r, 0, 7); x.stroke() }
   const rg = x.createLinearGradient(0, 0, W, 0); rg.addColorStop(0, "#ffffff"); rg.addColorStop(.5, "#ff2d43"); rg.addColorStop(1, "#ff2d43"); x.fillStyle = rg; x.fillRect(0, 0, W, 10);
-  x.strokeStyle = "#38e1ff"; x.lineWidth = 5; x.beginPath(); x.arc(110, 110, 42, 0, 7); x.stroke(); x.fillStyle = "#ff2d43"; x.beginPath(); x.arc(110, 110, 8, 0, 7); x.fill();
-  x.fillStyle = "#eaf1fb"; x.font = "700 56px 'Chakra Petch', 'Arial Narrow', sans-serif"; x.fillText("STRAŻNIK", 175, 105); const sw = x.measureText("STRAŻNIK ").width; x.fillStyle = "#ff2d43"; x.fillText("NIEBA", 175 + sw, 105);
-  x.fillStyle = "#93a3bf"; x.font = "500 26px 'JetBrains Mono', monospace";
+  x.strokeStyle = "#7cc4ff"; x.lineWidth = 5; x.beginPath(); x.arc(110, 110, 42, 0, 7); x.stroke(); x.fillStyle = "#ff2d43"; x.beginPath(); x.arc(110, 110, 8, 0, 7); x.fill();
+  x.fillStyle = "#eaf1fb"; x.font = "700 56px 'Sofia Sans', sans-serif"; x.fillText("Strażnik", 175, 105); const sw = x.measureText("Strażnik ").width; x.fillText("Nieba", 175 + sw, 105);
+  x.fillStyle = "#93a3bf"; x.font = "500 26px 'Sofia Sans Semi Condensed', sans-serif";
   const dd = days === 1 ? "Raport dnia · " + new Date().toLocaleDateString("pl-PL") : `Raport z ${days} dni · do ${new Date().toLocaleDateString("pl-PL")}`; x.fillText(dd.toUpperCase(), 175, 145);
   const byDay = new Map((S && S.days || []).map(d => [d.day, d])), ds = Array.from({ length: days }, (_, i) => { const k = new Date(Date.now() - (days - 1 - i) * 864e5).toLocaleDateString("sv-SE", { timeZone: "Europe/Warsaw" }); return byDay.get(k) || { day: k, types: {}, hours: Array(24).fill(0), pl: [] } }), sum = k => ds.reduce((a, d) => a + (d.types[k] || 0), 0);
   const best = ds.filter(d => d.minD).sort((a, b) => a.minD.d - b.minD.d)[0], pl = ds.flatMap(d => d.pl || []);
-  const K = [[sum("uav") + sum("recon"), "DRONY", "#ff3b4e"], [sum("missile"), "POCISKI MANEWR.", "#ffb020"], [sum("ballistic"), "BALISTYCZNE", "#ff4fd8"], [sum("kab"), "BOMBY KAB", "#ffe14d"], [best ? (best.minD.d < 1 ? "NAD RP" : best.minD.d + " km") : "—", "NAJBLIŻEJ RP", "#38e1ff"], [pl.length, "ZDARZENIA W POLSCE", "#ff7a00"]];
+  const K = [[sum("uav") + sum("recon"), "DRONY", "#ff3b4e"], [sum("missile"), "POCISKI MANEWR.", "#ffb020"], [sum("ballistic"), "BALISTYCZNE", "#ff4fd8"], [sum("kab"), "BOMBY KAB", "#ffe14d"], [best ? (best.minD.d < 1 ? "NAD RP" : best.minD.d + " km") : "—", "NAJBLIŻEJ RP", "#7cc4ff"], [pl.length, "ZDARZENIA W POLSCE", "#ff7a00"]];
   K.forEach(([v, l, col], i) => { const cx2 = 60 + (i % 3) * 330, cy2 = 210 + Math.floor(i / 3) * 190; rr(x, cx2, cy2, 300, 165, 22); x.fillStyle = "rgba(255,255,255,.05)"; x.fill(); x.strokeStyle = "rgba(120,170,255,.18)"; x.lineWidth = 2; x.stroke();
-    x.fillStyle = col; x.font = "700 72px 'Chakra Petch', sans-serif"; x.fillText(String(v), cx2 + 26, cy2 + 92); x.fillStyle = "#93a3bf"; x.font = "500 22px 'JetBrains Mono', monospace"; x.fillText(l, cx2 + 28, cy2 + 135) });
+    x.fillStyle = col; x.font = "700 72px 'Sofia Sans', sans-serif"; x.fillText(String(v), cx2 + 26, cy2 + 92); x.fillStyle = "#93a3bf"; x.font = "500 22px 'Sofia Sans Semi Condensed', sans-serif"; x.fillText(l, cx2 + 28, cy2 + 135) });
   // wykres
-  const cy0 = 640, chH = 260; x.fillStyle = "#93a3bf"; x.font = "600 24px 'JetBrains Mono', monospace"; x.fillText(days === 1 ? "OBIEKTY W POWIETRZU W CIĄGU DOBY" : "OBIEKTY NA DOBĘ", 60, cy0 - 20);
-  if (days === 1) { const hrs = (ds[0] && ds[0].hours) || Array(24).fill(0), mx = Math.max(1, ...hrs); hrs.forEach((v, h) => { const bh = (chH - 30) * v / mx, bx = 60 + h * 40; x.fillStyle = v >= mx * .66 ? "#ff3b4e" : "#38e1ff"; x.globalAlpha = .35 + .65 * v / mx; rr(x, bx, cy0 + chH - 30 - bh, 30, Math.max(3, bh), 6); x.fill(); x.globalAlpha = 1; if (h % 3 === 0) { x.fillStyle = "#5f6f8c"; x.font = "500 20px 'JetBrains Mono', monospace"; x.fillText(h + ":00", bx - 6, cy0 + chH) } }) }
-  else { const vals = ds.map(d => Object.values(d.types).reduce((a, b) => a + b, 0)), mx = Math.max(1, ...vals), bw = Math.min(110, 960 / Math.max(1, vals.length)); vals.forEach((v, i) => { const bh = (chH - 30) * v / mx, bx = 60 + i * bw + bw * .15; const gg = x.createLinearGradient(0, cy0 + chH - 30 - bh, 0, cy0 + chH - 30); gg.addColorStop(0, "#ff3b4e"); gg.addColorStop(1, "#7a1220"); x.fillStyle = gg; rr(x, bx, cy0 + chH - 30 - bh, bw * .7, Math.max(3, bh), 8); x.fill(); x.fillStyle = "#5f6f8c"; x.font = "500 20px 'JetBrains Mono', monospace"; if (vals.length <= 14 || i % 3 === 0) x.fillText(ds[i].day.slice(8, 10) + "." + ds[i].day.slice(5, 7), bx, cy0 + chH) }) }
+  const cy0 = 640, chH = 260; x.fillStyle = "#93a3bf"; x.font = "600 24px 'Sofia Sans Semi Condensed', sans-serif"; x.fillText(days === 1 ? "OBIEKTY W POWIETRZU W CIĄGU DOBY" : "OBIEKTY NA DOBĘ", 60, cy0 - 20);
+  if (days === 1) { const hrs = (ds[0] && ds[0].hours) || Array(24).fill(0), mx = Math.max(1, ...hrs); hrs.forEach((v, h) => { const bh = (chH - 30) * v / mx, bx = 60 + h * 40; x.fillStyle = v >= mx * .66 ? "#ff3b4e" : "#7cc4ff"; x.globalAlpha = .35 + .65 * v / mx; rr(x, bx, cy0 + chH - 30 - bh, 30, Math.max(3, bh), 6); x.fill(); x.globalAlpha = 1; if (h % 3 === 0) { x.fillStyle = "#5f6f8c"; x.font = "500 20px 'Sofia Sans Semi Condensed', sans-serif"; x.fillText(h + ":00", bx - 6, cy0 + chH) } }) }
+  else { const vals = ds.map(d => Object.values(d.types).reduce((a, b) => a + b, 0)), mx = Math.max(1, ...vals), bw = Math.min(110, 960 / Math.max(1, vals.length)); vals.forEach((v, i) => { const bh = (chH - 30) * v / mx, bx = 60 + i * bw + bw * .15; const gg = x.createLinearGradient(0, cy0 + chH - 30 - bh, 0, cy0 + chH - 30); gg.addColorStop(0, "#ff3b4e"); gg.addColorStop(1, "#7a1220"); x.fillStyle = gg; rr(x, bx, cy0 + chH - 30 - bh, bw * .7, Math.max(3, bh), 8); x.fill(); x.fillStyle = "#5f6f8c"; x.font = "500 20px 'Sofia Sans Semi Condensed', sans-serif"; if (vals.length <= 14 || i % 3 === 0) x.fillText(ds[i].day.slice(8, 10) + "." + ds[i].day.slice(5, 7), bx, cy0 + chH) }) }
   // mapa Polski ze zdarzeniami
   const mx0 = 70, my0 = 945, mw = 390, mh = 300, bb = [49, 54.9, 14.1, 24.2], pr = (la, lo) => [mx0 + (lo - bb[2]) / (bb[3] - bb[2]) * mw, my0 + (bb[1] - la) / (bb[1] - bb[0]) * mh];
   x.beginPath(); for (const poly of G.PL || []) { const r0 = poly[0]; r0.forEach((p, i) => { const [a, b] = pr(p[0], p[1]); i ? x.lineTo(a, b) : x.moveTo(a, b) }); x.closePath() }
   x.fillStyle = "rgba(14,29,53,.9)"; x.fill(); x.strokeStyle = "#ffffff"; x.lineWidth = 4; x.stroke(); x.strokeStyle = "#ff2d43"; x.lineWidth = 2; x.stroke();
   const inc = (newsState.items || []).filter(n => n.impact && n.place && n.t > Date.now() - days * 864e5);
   for (const n of inc) { const [a, b] = pr(n.place.lat, n.place.lon); x.fillStyle = (INC[n.kind] || INC.debris).c; x.beginPath(); x.arc(a, b, 12, 0, 7); x.fill(); x.strokeStyle = "#fff"; x.lineWidth = 3; x.stroke() }
-  x.fillStyle = "#93a3bf"; x.font = "600 24px 'JetBrains Mono', monospace"; x.fillText("ZDARZENIA W POLSCE", 530, 980);
-  x.font = "500 24px 'IBM Plex Sans', sans-serif"; let yy = 1025; const uniq = [...new Map([...inc.map(n => [n.place.name, { name: n.place.name, kind: n.kind }]), ...pl.filter(p => p.place).map(p => [p.place, { name: p.place, kind: p.kind }])]).values()].slice(0, 6);
+  x.fillStyle = "#93a3bf"; x.font = "600 24px 'Sofia Sans Semi Condensed', sans-serif"; x.fillText("ZDARZENIA W POLSCE", 530, 980);
+  x.font = "500 24px 'Sofia Sans', sans-serif"; let yy = 1025; const uniq = [...new Map([...inc.map(n => [n.place.name, { name: n.place.name, kind: n.kind }]), ...pl.filter(p => p.place).map(p => [p.place, { name: p.place, kind: p.kind }])]).values()].slice(0, 6);
   if (!uniq.length) { x.fillStyle = "#3be39b"; x.fillText("Brak doniesień o upadkach w Polsce.", 530, yy) }
   for (const n of uniq) { x.fillStyle = (INC[n.kind] || INC.debris).c; x.beginPath(); x.arc(542, yy - 8, 8, 0, 7); x.fill(); x.fillStyle = "#eaf1fb"; x.fillText(`${n.name} · ${(INC[n.kind] || INC.debris).n.toLowerCase()}`, 562, yy); yy += 42 }
-  x.fillStyle = "#5f6f8c"; x.font = "500 21px 'JetBrains Mono', monospace"; x.fillText(location.host || "straznik-nieba", 60, H - 62);
-  x.font = "400 19px 'IBM Plex Sans', sans-serif"; x.fillText("Dane: NEPTUN, RCB, TVN24/RMF24/Polsat News. Nie jest to oficjalny system ostrzegania.", 60, H - 30);
+  x.fillStyle = "#5f6f8c"; x.font = "500 21px 'Sofia Sans Semi Condensed', sans-serif"; x.fillText(location.host || "straznik-nieba", 60, H - 62);
+  x.font = "400 19px 'Sofia Sans', sans-serif"; x.fillText("Dane: NEPTUN, RCB, TVN24/RMF24/Polsat News. Nie jest to oficjalny system ostrzegania.", 60, H - 30);
   return c
 }
 async function openShare(days) {
@@ -1341,15 +1387,15 @@ async function makeFilm(hours, onProg) {
   for (const [k, polys] of Object.entries(G)) { if (k === "PL") continue; b.beginPath(); for (const poly of polys) ring(poly[0]); b.fillStyle = k === "UA" ? "#0f1c30" : k === "RU" || k === "BY" ? "#131a2b" : "#0c1626"; b.fill(); b.strokeStyle = "#1f2f4c"; b.lineWidth = 1.5; b.stroke() }
   b.strokeStyle = "rgba(60,90,140,.35)"; b.lineWidth = 1; for (const o of UA.oblasts) { b.beginPath(); for (const poly of o.g) ring(Array.isArray(poly[0][0]) ? poly[0] : poly); b.stroke() }
   b.beginPath(); for (const poly of G.PL || []) ring(poly[0]); b.fillStyle = "#0e1d35"; b.fill(); b.strokeStyle = "#ffffff"; b.lineWidth = 4; b.stroke(); b.strokeStyle = "#ff2d43"; b.lineWidth = 2; b.stroke();
-  const [pcx, pcy] = pr(51.9, 19.1); b.strokeStyle = "rgba(56,225,255,.07)"; b.lineWidth = 2; for (let r = 100; r < 1400; r += 100) { b.beginPath(); b.arc(pcx, pcy, r, 0, 7); b.stroke() }
+  const [pcx, pcy] = pr(51.9, 19.1); b.strokeStyle = "rgba(124,196,255,.07)"; b.lineWidth = 2; for (let r = 100; r < 1400; r += 100) { b.beginPath(); b.arc(pcx, pcy, r, 0, 7); b.stroke() }
   b.restore();
   b.strokeStyle = "rgba(120,170,255,.25)"; b.lineWidth = 2; b.strokeRect(1, MT, W - 2, MH);
-  b.fillStyle = "#eaf1fb"; b.font = "700 50px 'Chakra Petch', 'Arial Narrow', sans-serif"; b.fillText("STRAŻNIK", 60, 80); const sw = b.measureText("STRAŻNIK ").width; b.fillStyle = "#ff2d43"; b.fillText("NIEBA", 60 + sw, 80);
-  b.fillStyle = "#93a3bf"; b.font = "500 24px 'JetBrains Mono', monospace"; b.fillText("ZAPIS ATAKU · " + new Date(D.t0).toLocaleDateString("pl-PL", { day: "numeric", month: "long", year: "numeric" }).toUpperCase(), 60, 120);
+  b.fillStyle = "#eaf1fb"; b.font = "700 50px 'Sofia Sans', sans-serif"; b.fillText("Strażnik", 60, 80); const sw = b.measureText("Strażnik ").width; b.fillText("Nieba", 60 + sw, 80);
+  b.fillStyle = "#93a3bf"; b.font = "500 24px 'Sofia Sans Semi Condensed', sans-serif"; b.fillText("ZAPIS ATAKU · " + new Date(D.t0).toLocaleDateString("pl-PL", { day: "numeric", month: "long", year: "numeric" }).toUpperCase(), 60, 120);
   // pasek aktywności
   const by = MT + MH + 142, bh = 50, mxA = Math.max(1, ...D.act.map(a => a[1])), tx = t => 60 + (t - D.t0) / (D.t1 - D.t0) * (W - 120);
-  for (const [t, n] of D.act) { if (t < D.t0 || t > D.t1) continue; const h = bh * n / mxA; b.fillStyle = "rgba(56,225,255,.35)"; b.fillRect(tx(t), by + bh - h, Math.max(2, (W - 120) / D.act.length), h) }
-  b.fillStyle = "#5f6f8c"; b.font = "500 19px 'JetBrains Mono', monospace"; b.fillText(location.host || "straznik-nieba", 60, H - 18);
+  for (const [t, n] of D.act) { if (t < D.t0 || t > D.t1) continue; const h = bh * n / mxA; b.fillStyle = "rgba(124,196,255,.35)"; b.fillRect(tx(t), by + bh - h, Math.max(2, (W - 120) / D.act.length), h) }
+  b.fillStyle = "#5f6f8c"; b.font = "500 19px 'Sofia Sans Semi Condensed', sans-serif"; b.fillText(location.host || "straznik-nieba", 60, H - 18);
   b.textAlign = "right"; b.fillText("Dane: NEPTUN · nie jest to oficjalny system ostrzegania", W - 60, H - 18); b.textAlign = "left";
   // nagrywanie
   const FPS = 30, PLAY = Math.min(28, 10 + hours * 1.6) * 1000, INTRO = 1200, OUTRO = 3000, TOTAL = INTRO + PLAY + OUTRO;
@@ -1376,22 +1422,22 @@ async function makeFilm(hours, onProg) {
       const [u, v] = pr(p[0], p[1]), pulse = .5 + .5 * Math.sin(el / 180 + T.t0);
       const gl = x.createRadialGradient(u, v, 0, u, v, 22); gl.addColorStop(0, col); gl.addColorStop(1, "transparent"); x.globalAlpha = .45 + .3 * pulse; x.fillStyle = gl; x.beginPath(); x.arc(u, v, 22, 0, 7); x.fill(); x.globalAlpha = 1;
       x.fillStyle = col; x.strokeStyle = "#fff"; x.lineWidth = 2; x.beginPath(); x.arc(u, v, T.type === "ballistic" || T.type === "missile" ? 7 : 6, 0, 7); x.fill(); x.stroke();
-      if (T.count > 1) { x.fillStyle = "#fff"; x.font = "700 15px 'JetBrains Mono', monospace"; x.fillText("×" + T.count, u + 10, v - 8) }
+      if (T.count > 1) { x.fillStyle = "#fff"; x.font = "700 15px 'Sofia Sans Semi Condensed', sans-serif"; x.fillText("×" + T.count, u + 10, v - 8) }
     }
     x.restore();
     // zegar i liczniki
     const dt = new Date(t);
-    x.fillStyle = "rgba(5,11,22,.8)"; rr(x, W - 330, MT + 20, 300, 96, 16); x.fill(); x.strokeStyle = "rgba(56,225,255,.4)"; x.lineWidth = 2; x.stroke();
-    x.fillStyle = "#eaf1fb"; x.font = "700 56px 'JetBrains Mono', monospace"; x.textAlign = "right"; x.fillText(dt.toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" }), W - 50, MT + 82);
-    x.fillStyle = "#38e1ff"; x.font = "500 18px 'JetBrains Mono', monospace"; x.fillText(dt.toLocaleDateString("pl-PL", { weekday: "short", day: "numeric", month: "short" }).toUpperCase(), W - 50, MT + 106); x.textAlign = "left";
+    x.fillStyle = "rgba(5,11,22,.8)"; rr(x, W - 330, MT + 20, 300, 96, 16); x.fill(); x.strokeStyle = "rgba(124,196,255,.4)"; x.lineWidth = 2; x.stroke();
+    x.fillStyle = "#eaf1fb"; x.font = "700 56px 'Sofia Sans Semi Condensed', sans-serif"; x.textAlign = "right"; x.fillText(dt.toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" }), W - 50, MT + 82);
+    x.fillStyle = "#7cc4ff"; x.font = "500 18px 'Sofia Sans Semi Condensed', sans-serif"; x.fillText(dt.toLocaleDateString("pl-PL", { weekday: "short", day: "numeric", month: "short" }).toUpperCase(), W - 50, MT + 106); x.textAlign = "left";
     const cnt = { uav: 0, missile: 0, ballistic: 0, kab: 0 }; for (const T of seen.values()) { const k = T.type === "recon" ? "uav" : T.type === "mig31k" ? "ballistic" : T.type; if (k in cnt) cnt[k] += T.count }
-    const K = [[now, "W POWIETRZU", "#eaf1fb"], [cnt.uav, "DRONY", "#ff3b4e"], [cnt.missile + cnt.ballistic, "POCISKI", "#ffb020"], [minD === Infinity ? "—" : minD < 1 ? "NAD RP" : Math.round(minD) + " km", "NAJBLIŻEJ RP", minD < 30 ? "#ff3b4e" : "#38e1ff"]];
-    K.forEach(([val, l, col], i) => { const cx2 = 60 + i * 245, cy2 = MT + MH + 22; rr(x, cx2, cy2, 225, 105, 16); x.fillStyle = "rgba(255,255,255,.05)"; x.fill(); x.strokeStyle = "rgba(120,170,255,.18)"; x.lineWidth = 2; x.stroke(); x.fillStyle = col; x.font = "700 46px 'Chakra Petch', sans-serif"; x.fillText(String(val), cx2 + 18, cy2 + 56); x.fillStyle = "#93a3bf"; x.font = "500 17px 'JetBrains Mono', monospace"; x.fillText(l, cx2 + 20, cy2 + 88) });
+    const K = [[now, "W POWIETRZU", "#eaf1fb"], [cnt.uav, "DRONY", "#ff3b4e"], [cnt.missile + cnt.ballistic, "POCISKI", "#ffb020"], [minD === Infinity ? "—" : minD < 1 ? "NAD RP" : Math.round(minD) + " km", "NAJBLIŻEJ RP", minD < 30 ? "#ff3b4e" : "#7cc4ff"]];
+    K.forEach(([val, l, col], i) => { const cx2 = 60 + i * 245, cy2 = MT + MH + 22; rr(x, cx2, cy2, 225, 105, 16); x.fillStyle = "rgba(255,255,255,.05)"; x.fill(); x.strokeStyle = "rgba(120,170,255,.18)"; x.lineWidth = 2; x.stroke(); x.fillStyle = col; x.font = "700 46px 'Sofia Sans', sans-serif"; x.fillText(String(val), cx2 + 18, cy2 + 56); x.fillStyle = "#93a3bf"; x.font = "500 17px 'Sofia Sans Semi Condensed', sans-serif"; x.fillText(l, cx2 + 20, cy2 + 88) });
     // pasek czasu
     const px = tx(t); x.fillStyle = "rgba(255,45,67,.18)"; x.fillRect(60, by, px - 60, bh); x.fillStyle = "#ff2d43"; x.fillRect(px - 2, by - 8, 4, bh + 16);
-    x.fillStyle = "#5f6f8c"; x.font = "500 18px 'JetBrains Mono', monospace"; x.fillText(hm(D.t0), 60, by + bh + 24); x.textAlign = "right"; x.fillText(hm(D.t1), W - 60, by + bh + 24); x.textAlign = "left";
+    x.fillStyle = "#5f6f8c"; x.font = "500 18px 'Sofia Sans Semi Condensed', sans-serif"; x.fillText(hm(D.t0), 60, by + bh + 24); x.textAlign = "right"; x.fillText(hm(D.t1), W - 60, by + bh + 24); x.textAlign = "left";
     // plansze
-    const card = (a, l1, l2) => { x.globalAlpha = a; x.fillStyle = "rgba(2,6,14,.78)"; x.fillRect(0, MT, W, MH); x.fillStyle = "#eaf1fb"; x.textAlign = "center"; x.font = "700 64px 'Chakra Petch', sans-serif"; x.fillText(l1, W / 2, MT + MH / 2 - 10); x.fillStyle = "#93a3bf"; x.font = "500 26px 'JetBrains Mono', monospace"; x.fillText(l2, W / 2, MT + MH / 2 + 40); x.textAlign = "left"; x.globalAlpha = 1 };
+    const card = (a, l1, l2) => { x.globalAlpha = a; x.fillStyle = "rgba(2,6,14,.78)"; x.fillRect(0, MT, W, MH); x.fillStyle = "#eaf1fb"; x.textAlign = "center"; x.font = "700 64px 'Sofia Sans', sans-serif"; x.fillText(l1, W / 2, MT + MH / 2 - 10); x.fillStyle = "#93a3bf"; x.font = "500 26px 'Sofia Sans Semi Condensed', sans-serif"; x.fillText(l2, W / 2, MT + MH / 2 + 40); x.textAlign = "left"; x.globalAlpha = 1 };
     if (el < INTRO + 400) card(Math.min(1, (INTRO + 400 - el) / 400), "NOC ATAKU", `${hm(D.t0)} – ${hm(D.t1)} · ${new Date(D.t0).toLocaleDateString("pl-PL")}`);
     if (el > INTRO + PLAY) { const tot = [...seen.values()].reduce((a, T) => a + T.count, 0); card(Math.min(1, (el - INTRO - PLAY) / 500), `${tot} OBIEKTÓW`, plN ? `${plN} nad Polską · najbliżej: NAD RP` : `najbliżej granicy RP: ${minD === Infinity ? "—" : Math.round(minD) + " km"}`) }
   };
@@ -1428,7 +1474,9 @@ for (const b of document.querySelectorAll("[data-film]")) b.onclick = openFilm;
 
 /* ---------- zakładki panelu ---------- */
 let curTab = store.get("tab", "teraz");
+const TAB_N = { teraz: "Lista obiektów", polska: "Polska", schrony: "Schrony", kom: "Alerty", hist: "Historia", ust: "Ustawienia" };
 function setTab(t, save = true) {
+  $("peek-l").textContent = TAB_N[t] || "";
   curTab = t; if (save) store.set("tab", t);
   for (const b of document.querySelectorAll("#tabs button")) b.setAttribute("aria-selected", b.dataset.t === t);
   for (const sec of document.querySelectorAll(".sec[data-tab]")) sec.classList.toggle("on", sec.dataset.tab === t);
@@ -1606,7 +1654,7 @@ async function updRain() {
 function drawRings() {
   ringLayer.clearLayers(); if (!LY.rings || !me) return;
   for (const r of [25, 50, 100, 200, 300]) {
-    L.circle([me.lat, me.lon], { radius: r * 1000, color: "#38e1ff", weight: 1, opacity: .55, dashArray: "2 5", fill: false, interactive: false }).addTo(ringLayer);
+    L.circle([me.lat, me.lon], { radius: r * 1000, color: "#7cc4ff", weight: 1, opacity: .55, dashArray: "2 5", fill: false, interactive: false }).addTo(ringLayer);
     L.marker(move([me.lat, me.lon], 0, r), { interactive: false, keyboard: false, icon: L.divIcon({ className: "", html: `<span class="ringlbl">${r} km</span>`, iconSize: null, iconAnchor: [14, 6] }) }).addTo(ringLayer)
   }
 }
@@ -1633,7 +1681,7 @@ function drawRuler() {
   ruler.layer.clearLayers(); let tot = 0;
   ruler.pts.forEach((p, i) => { L.marker(p, { interactive: false, keyboard: false, icon: L.divIcon({ className: "", html: '<div class="rdot"></div>', iconSize: [12, 12], iconAnchor: [6, 6] }) }).addTo(ruler.layer); if (i) tot += km(ruler.pts[i - 1], p) });
   if (ruler.pts.length > 1) {
-    L.polyline(ruler.pts, { color: "#38e1ff", weight: 3, dashArray: "8 6", interactive: false }).addTo(ruler.layer);
+    L.polyline(ruler.pts, { color: "#7cc4ff", weight: 3, dashArray: "8 6", interactive: false }).addTo(ruler.layer);
     L.marker(ruler.pts[ruler.pts.length - 1], { interactive: false, keyboard: false, icon: L.divIcon({ className: "", html: `<div class="rl">${tot < 10 ? tot.toFixed(2).replace(".", ",") : Math.round(tot)} km</div>`, iconSize: null, iconAnchor: [0, 0] }) }).addTo(ruler.layer)
   }
   const last = ruler.pts.length > 1 ? km(ruler.pts[ruler.pts.length - 2], ruler.pts[ruler.pts.length - 1]) : 0;
@@ -1670,8 +1718,23 @@ $("more").addEventListener("click", e => {
   setTab(g); if (side.dataset.s === "peek") setSheet("half"); syncNav()
 });
 
+/* ---------- co się działo od ostatniej wizyty ---------- */
+(async function sinceLast() {
+  const last = +store.get("seen", 0), gap = Date.now() - last;
+  const mark = () => { if (!document.hidden) store.set("seen", Date.now()) }; mark(); setInterval(mark, 60000);
+  if (!last || gap < 3600e3 || !WORKER) return;
+  const h = Math.min(12, Math.ceil(gap / 3600e3)), from = Math.max(last, Date.now() - 12 * 3600e3);
+  try {
+    const D = await filmData(h), T = [...D.tracks.values()].filter(t => t.t1 >= from && !t.adv); if (!T.length) return;
+    let m = 1e9, at = 0; for (const t of T) t.d.forEach((d, i) => { if (d < m && t.pts[i][0] >= from) { m = d; at = t.pts[i][0] } });
+    const n = T.reduce((s, t) => s + (t.count || 1), 0), over = T.filter(t => t.d.some((d, i) => d === 0 && t.pts[i][0] >= from)).length;
+    $("since").innerHTML = `<b>${gap > 12 * 3600e3 ? "Przez ostatnie 12 godzin" : "Od Twojej ostatniej wizyty o " + hm(last)}</b><p>W powietrzu pojawiło się ok. ${n} obiektów. ${over ? `Nad Polską: ${over}.` : m < 1e9 ? `Najbliżej granicy: ${Math.round(m)} km o ${hm(at)}.` : ""}</p><div class="row"><button class="btn" data-a="film">Zrób z tego film</button><button class="btn" data-a="x">Ukryj</button></div>`;
+    $("since-sec").hidden = false;
+    $("since").onclick = e => { const b = e.target.closest("[data-a]"); if (!b) return; if (b.dataset.a === "film") { $("film-h").value = h <= 3 ? "3" : h <= 6 ? "6" : "12"; openFilm() } else $("since-sec").hidden = true }
+  } catch (e) { }
+})();
+
 /* ---------- start ---------- */
-if (mobile() || innerHeight < 900) $("legend").open = false;
 requestAnimationFrame(() => setTimeout(() => $("stage").classList.remove("boot"), 80));
 let rsT; addEventListener("resize", () => { clearTimeout(rsT); rsT = setTimeout(() => { map.invalidateSize(); if (!userMoved) map.fitBounds(HOME(), homePad()); drawTrack() }, 200) });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && selected) select(null) });
