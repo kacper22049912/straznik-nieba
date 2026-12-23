@@ -1,17 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <defs>
-    <radialGradient id="bg" cx="50%" cy="45%" r="70%"><stop offset="0" stop-color="#0f2140"/><stop offset="1" stop-color="#050b16"/></radialGradient>
-    <linearGradient id="sw" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#38e1ff" stop-opacity="0"/><stop offset="1" stop-color="#38e1ff" stop-opacity=".55"/></linearGradient>
-  </defs>
-  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-  <circle cx="256" cy="256" r="196" fill="none" stroke="#fff" stroke-width="14"/>
-  <circle cx="256" cy="256" r="182" fill="none" stroke="#ff3b4e" stroke-width="12"/>
-  <g fill="none" stroke="#38e1ff" stroke-opacity=".35" stroke-width="4">
-    <circle cx="256" cy="256" r="124"/><circle cx="256" cy="256" r="64"/>
-    <path d="M256 80v352M80 256h352"/>
-  </g>
-  <path d="M256 256 L256 76 A180 180 0 0 1 411 166 Z" fill="url(#sw)"/>
-  <path d="M256 256 L411 166" stroke="#9ff3ff" stroke-width="7" stroke-linecap="round"/>
-  <path fill="#ff3b4e" d="M332 150c3 0 5 4 5.6 9.6l1.7 13.8 31.6 40.6v6.9l-6.9 1.7v6.9l-3.9.9-1.7-6.9-24.2-5.6-1.3 8.2h-1.7l-1.3-8.2-24.2 5.6-1.7 6.9-3.9-.9v-6.9l-6.9-1.7v-6.9l31.6-40.6 1.7-13.8c.6-5.6 2.6-9.6 5.6-9.6z" transform="rotate(-38 332 190)"/>
-  <circle cx="256" cy="256" r="12" fill="#fff"/>
+  <rect width="512" height="512" rx="112" fill="#6a4dff"/>
+  <path fill="#1b1147" d="M0 330C120 262 190 390 300 330S440 230 512 262V400a112 112 0 0 1-112 112H112a112 112 0 0 1-112-112z"/>
+  <path fill="none" stroke="#fff" stroke-width="14" d="M0 330C120 262 190 390 300 330S440 230 512 262"/>
+  <g transform="rotate(38 256 256) translate(83.19999999999999 83.19999999999999) scale(5.4)"><path fill="#ff5b6e" d="M32 5c2.4 0 3.8 3 4.2 7l.9 9L59 46.5c1 1.2.4 3-1.2 3H41l-3 5h-6z"/><path fill="#ffc2c9" d="M32 5c-2.4 0-3.8 3-4.2 7l-.9 9L5 46.500c-1 1.2-.4 3 1.2 3H23l3 5h6z"/><path fill="#000" opacity=".5" d="M30 14h4l1.5 30h-7z"/><path fill="#ff5b6e" d="M4 43h3.200v13H4zM56.8 43H60v13h-3.200z"/><circle fill="#000" opacity=".5" cx="32" cy="11" r="1.6"/><ellipse  fill="#ff5b6e" opacity=".5" cx="32" cy="57.5" rx="9" ry="1.5"/></g>
 </svg>

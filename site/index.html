@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Strażnik Nieba</title>
 <meta name="description" content="Radarowa mapa Polski i Ukrainy z dronami, pociskami i alarmami na żywo, z osią czasu i powiadomieniami w tle.">
-<meta name="theme-color" content="#142130">
+<meta name="theme-color" content="#1b1147">
 <meta name="color-scheme" content="dark">
 <link rel="manifest" href="manifest.webmanifest">
 <script>try{document.documentElement.dataset.theme=JSON.parse(localStorage.getItem("sn:theme"))||"auto"}catch(e){document.documentElement.dataset.theme="auto"}</script>
@@ -17,55 +17,25 @@
 <meta name="apple-mobile-web-app-title" content="Strażnik">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400..800&family=Sofia+Sans+Semi+Condensed:wght@400..800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400..800&display=swap">
 <link rel="stylesheet" href="leaflet.css">
 <style>
 /* Mapa na cały ekran jako ekran radaru; szklane panele HUD na wierzchu: liczniki u góry, panel po prawej, oś czasu i pasek wiadomości na dole. */
 :root{
-  --abyss:#0e1824; --sea:#0f1a27; --land:#182635;
-  --glass:#142130; --glass-hi:#1a2a3b; --edge:rgba(160,190,225,.13); --edge-hi:rgba(160,190,225,.26);
-  --fg:#eef3f8; --muted:#a6b5c6; --dim:#7f90a3;
-  --radar:#7cc4ff; --radar-soft:rgba(124,196,255,.13);
-  --red:#ff5252; --red-soft:rgba(255,82,82,.14); --amber:#ffb340; --ok:#57d2a0;
-  --f-disp:"Sofia Sans",system-ui,sans-serif;
-  --f-body:"Sofia Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --f-mono:"Sofia Sans Semi Condensed","Sofia Sans",system-ui,sans-serif;
-  --bottom:112px;
-  --plate:#101c29; --plate-mid:#182635; --label-bg:rgba(14,24,36,.92); --label-fg:#fff;
-  --city:#a6b5c6; --city-cap:#e3ebf3; --city-halo:#0f1a27; --country:#5d7088; --country-pl:rgba(238,243,248,.3);
-  --tint-1:rgba(180,205,235,.055); --tint-2:rgba(180,205,235,.12); --well:rgba(0,0,0,.2);
-  --vig:transparent; --scan:transparent; --scale-bg:transparent;
-  --pri-fg:#0b1723; --danger-fg:#ffc7cd; --chip-fg:#fff; --shadow:rgba(4,10,18,.4);
-  --k-uav:#ff6257; --k-mis:#ffb340; --k-bal:#ef86e6; --k-kab:#ead75f; --tick-fg:#ffd2d7;
-  color-scheme:dark;
+  --bg:#1b1147; --abyss:#1b1147; --sea:#1b1147; --land:#2a1d66; --coral:#ff5b6e;
+  --k-uav:#ff4b4b; --k-mis:#ffb01f; --k-bal:#d052ee; --k-kab:#e8c91c;
+  --f-body:"Onest",system-ui,-apple-system,"Segoe UI",sans-serif; --f-disp:var(--f-body); --f-mono:var(--f-body);
+  --bottom:112px; --plate:#1b1147; --plate-mid:#241857; --label-bg:#fff; --label-fg:#1b1147;
+  --city:#c9bff5; --city-cap:#fff; --city-halo:#1b1147; --country:#8576c9; --country-pl:rgba(255,255,255,.42);
+  --well:rgba(0,0,0,.2); --vig:transparent; --scan:transparent; --scale-bg:transparent; --pri-fg:#fff; --chip-fg:#b01d37; --shadow:rgba(15,6,50,.35); --tick-fg:#fff;
+  --fg:#1b1147; --muted:#5b5283; --dim:#8a83aa; --glass:#fff; --glass-hi:#fff; --edge:#ece8f8; --edge-hi:#d5cdf0;
+  --radar:#6a4dff; --radar-soft:#ece8ff; --red:#e0304c; --red-soft:#ffe3e6; --amber:#b86a00; --ok:#0b8a63; --tint-1:#f5f3fc; --tint-2:#ebe7f9; --danger-fg:#b01d37; --card:white; --card-p:15%;
 }
-/* tryb jasny: wybrany ręcznie albo automatycznie wg ustawień systemu */
-:root[data-theme="light"]{
-  --abyss:#dfe8ee; --sea:#cfdee7; --land:#f3f4ef;
-  --glass:#ffffff; --glass-hi:#ffffff; --edge:rgba(25,50,80,.13); --edge-hi:rgba(25,50,80,.27);
-  --fg:#132233; --muted:#4a5d72; --dim:#66788c; --radar:#1360a8; --radar-soft:rgba(19,96,168,.1);
-  --red:#cf2436; --red-soft:rgba(207,36,54,.08); --amber:#a86200; --ok:#13805a;
-  --plate:#ffffff; --plate-mid:#ffffff; --label-bg:rgba(255,255,255,.95); --label-fg:#0b1a2e;
-  --city:#4a5d72; --city-cap:#132233; --city-halo:#fff; --country:#8494a5; --country-pl:rgba(19,34,51,.28);
-  --tint-1:rgba(10,30,60,.035); --tint-2:rgba(10,30,60,.075); --well:rgba(10,30,60,.05);
-  --vig:transparent; --scan:transparent; --scale-bg:transparent;
-  --pri-fg:#ffffff; --danger-fg:#b01429; --chip-fg:#7a0e1c; --shadow:rgba(25,50,80,.16);
-  --k-uav:#cf2436; --k-mis:#b56a00; --k-bal:#a83295; --k-kab:#857000; --tick-fg:#b01429;
-  color-scheme:light;
-}
-@media (prefers-color-scheme: light){:root[data-theme="auto"]{
-  --abyss:#dfe8ee; --sea:#cfdee7; --land:#f3f4ef;
-  --glass:#ffffff; --glass-hi:#ffffff; --edge:rgba(25,50,80,.13); --edge-hi:rgba(25,50,80,.27);
-  --fg:#132233; --muted:#4a5d72; --dim:#66788c; --radar:#1360a8; --radar-soft:rgba(19,96,168,.1);
-  --red:#cf2436; --red-soft:rgba(207,36,54,.08); --amber:#a86200; --ok:#13805a;
-  --plate:#ffffff; --plate-mid:#ffffff; --label-bg:rgba(255,255,255,.95); --label-fg:#0b1a2e;
-  --city:#4a5d72; --city-cap:#132233; --city-halo:#fff; --country:#8494a5; --country-pl:rgba(19,34,51,.28);
-  --tint-1:rgba(10,30,60,.035); --tint-2:rgba(10,30,60,.075); --well:rgba(10,30,60,.05);
-  --vig:transparent; --scan:transparent; --scale-bg:transparent;
-  --pri-fg:#ffffff; --danger-fg:#b01429; --chip-fg:#7a0e1c; --shadow:rgba(25,50,80,.16);
-  --k-uav:#cf2436; --k-mis:#b56a00; --k-bal:#a83295; --k-kab:#857000; --tick-fg:#b01429;
-  color-scheme:light;
-}}
+/* ciemny motyw zmienia panel; mapa jest fioletowa zawsze */
+:root[data-theme="dark"]{--fg:#fff; --muted:#c5bbef; --dim:#9a8ecb; --glass:#241857; --glass-hi:#2c1f66; --edge:#382a78; --edge-hi:#54449c;
+  --radar:#a594ff; --radar-soft:#3a2b80; --red:#ff7486; --red-soft:#57204f; --amber:#ffc23d; --ok:#3df0b5; --tint-1:#2e2169; --tint-2:#3a2b80; --danger-fg:#ffc2ca; --card:#241857; --card-p:24%;}
+@media (prefers-color-scheme:dark){:root[data-theme="auto"]{--fg:#fff; --muted:#c5bbef; --dim:#9a8ecb; --glass:#241857; --glass-hi:#2c1f66; --edge:#382a78; --edge-hi:#54449c;
+  --radar:#a594ff; --radar-soft:#3a2b80; --red:#ff7486; --red-soft:#57204f; --amber:#ffc23d; --ok:#3df0b5; --tint-1:#2e2169; --tint-2:#3a2b80; --danger-fg:#ffc2ca; --card:#241857; --card-p:24%;}}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0}
 body{background:var(--abyss);color:var(--fg);font:14px/1.45 var(--f-body);overflow:hidden;-webkit-tap-highlight-color:transparent}
@@ -193,7 +163,7 @@ a{color:var(--radar)}
 .top{top:max(14px,env(safe-area-inset-top,0px));left:max(14px,env(safe-area-inset-left,0px));right:max(14px,env(safe-area-inset-right,0px));display:flex;gap:12px;align-items:stretch}
 .brand{display:flex;align-items:center;gap:12px;padding:10px 16px}
 .mark{width:34px;height:34px;flex:none;border-radius:50%;position:relative;border:1.5px solid var(--radar);box-shadow:0 0 14px var(--radar-soft),inset 0 0 10px var(--radar-soft);overflow:hidden}
-.mark::after{content:"";position:absolute;inset:0;background:conic-gradient(from 0deg,transparent 0 280deg,rgba(124,196,255,.75) 360deg);animation:spin 3.6s linear infinite}
+.mark::after{content:"";position:absolute;inset:0;background:conic-gradient(from 0deg,transparent 0 280deg,rgba(106,77,255,.75) 360deg);animation:spin 3.6s linear infinite}
 .mark::before{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:var(--red);box-shadow:0 0 6px var(--red);z-index:1}
 @keyframes spin{to{transform:rotate(360deg)}}
 .brand h1{margin:0;font:700 20px/1 var(--f-disp);letter-spacing:0;text-transform:none;white-space:nowrap}
@@ -246,7 +216,7 @@ h2 .n{margin-left:auto;font:500 11px var(--f-mono);letter-spacing:0;color:var(--
 .chip{font-size:12px;padding:4px 9px;border-radius:999px;border:1px solid var(--red);background:var(--red-soft);color:var(--chip-fg);font-weight:600;box-shadow:0 0 12px rgba(255,59,78,.3)}
 .btn{background:var(--tint-1);border:1px solid var(--edge-hi);border-radius:9px;padding:8px 12px;cursor:pointer;font-size:13px;transition:background .15s}
 .btn:hover{background:var(--tint-2)}
-.btn.pri{background:linear-gradient(180deg,rgba(124,196,255,.24),rgba(124,196,255,.08));border-color:rgba(124,196,255,.6);color:var(--pri-fg);font-weight:600}
+.btn.pri{background:linear-gradient(180deg,rgba(106,77,255,.24),rgba(106,77,255,.08));border-color:rgba(106,77,255,.6);color:var(--pri-fg);font-weight:600}
 .btn.danger{border-color:rgba(255,59,78,.5);color:var(--danger-fg)}
 .btn[aria-pressed="true"]{border-color:var(--radar);color:var(--radar)}
 .btn:disabled{opacity:.5;cursor:default}
@@ -331,7 +301,7 @@ select{background:var(--abyss);border:1px solid var(--edge-hi);border-radius:8px
 .tabs::-webkit-scrollbar{display:none}
 .tabs button{flex:1 1 auto;position:relative;border:1px solid transparent;background:transparent;color:var(--muted);padding:7px 7px;border-radius:9px;font:600 11px/1 var(--f-disp);letter-spacing:0;text-transform:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
 .tabs button:hover{color:var(--fg);background:var(--tint-1)}
-.tabs button[aria-selected="true"]{color:var(--fg);background:var(--radar-soft);border-color:rgba(124,196,255,.35)}
+.tabs button[aria-selected="true"]{color:var(--fg);background:var(--radar-soft);border-color:rgba(106,77,255,.35)}
 .tabs{gap:2px;padding-left:8px;padding-right:8px}.tabs button{padding:7px 5px;letter-spacing:0;font-size:10.5px}.tabs{padding-left:6px;padding-right:6px}
 .tabs .dot{width:7px;height:7px;border-radius:50%;background:var(--red);box-shadow:0 0 8px var(--red)}
 .tabs .cnt{font:700 10px/1 var(--f-mono);font-style:normal;background:var(--red);color:#fff;border-radius:999px;padding:2px 6px;letter-spacing:0}
@@ -600,23 +570,16 @@ h2 .badge{background:var(--red);color:#fff;border-radius:999px;padding:2px 7px;f
 #share .row,#film .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#share .row>*,#film .row>*{flex:1;text-align:center;text-decoration:none}
 #film .fl{display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--muted)}#film .fl select{flex:1}
 #film video{width:100%;aspect-ratio:4/5;border-radius:12px;background:#02060e;display:block}#film video[hidden],#film [hidden]{display:none}
-.fbar{height:6px;border-radius:3px;background:var(--tint-1);overflow:hidden}.fbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#7cc4ff,#ff2d43);transition:width .3s}
-.film-cta{width:100%;margin-top:8px;display:flex;flex-direction:column;gap:2px;align-items:flex-start;padding:10px 12px;background:linear-gradient(135deg,rgba(255,45,67,.16),rgba(124,196,255,.08));border-color:rgba(255,45,67,.4)}
+.fbar{height:6px;border-radius:3px;background:var(--tint-1);overflow:hidden}.fbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#6a4dff,#ff2d43);transition:width .3s}
+.film-cta{width:100%;margin-top:8px;display:flex;flex-direction:column;gap:2px;align-items:flex-start;padding:10px 12px;background:linear-gradient(135deg,rgba(255,45,67,.16),rgba(106,77,255,.08));border-color:rgba(255,45,67,.4)}
 .film-cta small{font-size:11px;color:var(--muted);font-weight:400}
 
-/* schrony */
-.sh{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:8px 10px;border-radius:10px;border:1px solid var(--edge);background:var(--tint-1);cursor:pointer;text-align:left;width:100%;color:var(--fg)}
-.sh .si{grid-row:1/3;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:color-mix(in srgb,var(--sc) 18%,transparent);color:var(--sc)}.sh .si svg{width:18px;height:18px}
-.sh b{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sh .d{font:600 12px var(--f-mono);text-align:right}.sh span{font-size:11.5px;color:var(--muted)}
-.shmk{width:26px;height:26px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);background:var(--sc);border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.4);display:grid;place-items:center}
-.shmk svg{transform:rotate(45deg);width:14px;height:14px;color:#06101f}
 .signals{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .sig{display:grid;gap:4px;text-align:left;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,59,78,.4);background:rgba(255,59,78,.08);color:var(--fg);cursor:pointer}
 .sig.ok{border-color:rgba(59,227,155,.4);background:rgba(59,227,155,.08)}
 .sig b{font-size:13px}.sig span{font-size:11px;color:var(--muted)}.sig i{font:600 11px var(--f-mono);font-style:normal;color:var(--red)}.sig.ok i{color:var(--ok)}
 .sig.play{animation:liveglow 1.2s ease-in-out infinite}
 .steps{margin:10px 0 0;padding-left:20px;display:grid;gap:7px;font-size:13px;line-height:1.4}.steps li::marker{color:var(--radar);font-weight:700}
-.bagbar{height:6px;border-radius:9px;background:var(--tint-1);overflow:hidden;margin-bottom:8px}.bagbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--radar),var(--ok));transition:width .4s}
 /* dolne menu na telefonie */
 .bnav,.more{display:none}
 .leaflet-tile-pane{filter:saturate(.7)}
@@ -655,7 +618,7 @@ h2 .badge{background:var(--red);color:#fff;border-radius:999px;padding:2px 7px;f
 .styles button{display:grid;gap:5px;justify-items:center;padding:6px;border-radius:12px;border:1px solid var(--edge);background:var(--tint-1);color:var(--fg);font:600 11.5px var(--f-body);cursor:pointer}
 .styles button[aria-pressed="true"]{border-color:var(--radar);box-shadow:0 0 0 1px var(--radar);color:var(--radar)}
 .pv{display:block;width:100%;aspect-ratio:16/10;border-radius:8px}
-.pv-radar{background:radial-gradient(circle at 60% 50%,transparent 20%,rgba(124,196,255,.35) 21%,transparent 23%,transparent 40%,rgba(124,196,255,.3) 41%,transparent 43%),linear-gradient(135deg,#0c1626,#07101f)}
+.pv-radar{background:radial-gradient(circle at 60% 50%,transparent 20%,rgba(106,77,255,.35) 21%,transparent 23%,transparent 40%,rgba(106,77,255,.3) 41%,transparent 43%),linear-gradient(135deg,#0c1626,#07101f)}
 .pv-ulice{background:linear-gradient(90deg,transparent 46%,#6b7a93 46% 50%,transparent 50%),linear-gradient(0deg,transparent 30%,#55657d 30% 33%,transparent 33%),linear-gradient(35deg,transparent 60%,#4a5870 60% 62%,transparent 62%),#1b2230}
 .pv-sat{background:radial-gradient(circle at 30% 40%,#4d6b3a,transparent 45%),radial-gradient(circle at 70% 70%,#6b5a3a,transparent 45%),radial-gradient(circle at 80% 20%,#2c4a5e,transparent 40%),#3a4a2e}
 .lgrid{display:grid;grid-template-columns:1fr 1fr;gap:4px}
@@ -680,13 +643,6 @@ h2 .badge{background:var(--red);color:#fff;border-radius:999px;padding:2px 7px;f
 @media (min-width:901px) and (max-width:1500px){.stat{min-width:0;padding-left:10px;padding-right:10px}.stat span{font-size:9px;letter-spacing:0}.stat .lf{display:none}.stat .ls{display:inline}}
 @media (min-width:901px) and (max-width:1180px){.tabs button{font-size:10px;padding:7px 4px;letter-spacing:0}}
 
-.shload{display:flex;gap:12px;align-items:center;padding:12px;border-radius:12px;background:var(--tint-1);border:1px solid var(--edge);font-size:12.5px;line-height:1.4}
-.shload i{width:22px;height:22px;flex:none;border-radius:50%;border:3px solid var(--radar-soft);border-top-color:var(--radar);animation:spin 1s linear infinite}
-.shload small{color:var(--muted)}
-.sherr{display:grid;gap:8px;padding:12px;border-radius:12px;border:1px solid rgba(255,176,32,.4);background:rgba(255,176,32,.07);font-size:12.5px}
-.sherr span{color:var(--muted);font:500 10.5px/1.4 var(--f-mono);word-break:break-word}
-.shfb{display:grid;gap:6px;margin-top:8px}.shfb .btn{text-align:center;text-decoration:none}
-
 /* wykończenie: płynne wejścia sekcji, uniesienie kart, reakcja przycisków */
 .sec.on{animation:secin .35s cubic-bezier(.2,.8,.2,1)}
 @keyframes secin{from{opacity:0;transform:translateY(8px)}}
@@ -710,7 +666,7 @@ h2 .badge{background:var(--red);color:#fff;border-radius:999px;padding:2px 7px;f
     <div id="map" role="img" aria-label="Mapa radarowa Polski i Ukrainy z zagrożeniami powietrznymi"></div>
     <div class="vignette" aria-hidden="true"></div>
 
-    <div class="hud top">
+    <div class="hud top" id="top">
       <div class="glass brand">
         <div class="mark" aria-hidden="true"></div>
         <div><h1>Strażnik Nieba</h1>
@@ -723,14 +679,12 @@ h2 .badge{background:var(--red);color:#fff;border-radius:999px;padding:2px 7px;f
         <button class="stat" data-flt="kab" aria-pressed="false" style="--c:var(--k-kab)"><b id="s-kab">0</b><span><i class="lf">bomby KAB</i><i class="ls">KAB</i></span></button>
         <div class="stat aux" style="--c:var(--red)"><b id="s-obl">0</b><span><i class="lf">Obwody z alarmem</i><i class="ls">obw. z alarmem</i><i class="lx">obwody</i></span></div>
         <div class="stat aux" style="--c:#38a8ff" hidden><b id="s-me">—</b><span><i class="lf">Najbliżej Ciebie</i><i class="ls">od Ciebie</i><i class="lx">od Ciebie</i></span></div>
-        <div class="stat aux" style="--c:var(--radar)"><b id="s-near">—</b><span><i class="lf">Najbliżej granicy RP</i><i class="ls">do granicy RP</i><i class="lx">do RP</i></span></div>
+        
       </div>
+      <div class="gauge" id="gauge" title="Odległość najbliższego obiektu od granicy Polski"><b><span id="s-near">—</span><small>km</small></b></div>
       <div class="glass levelbox">
         <div class="level" id="level" data-l="0" role="status"><b id="level-t">Łączę się z danymi…</b><span id="level-s"></span></div>
         <div class="clockrow"><button class="themebtn" data-share="1" title="Udostępnij raport dnia" aria-label="Udostępnij raport dnia"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8.7 10.7l6.6-3.4M8.7 13.3l6.6 3.4"/></svg></button><button class="themebtn" id="theme-btn" aria-label="Zmień motyw"></button><div class="clock" id="clock">--:--:--</div></div>
-      </div>
-      <div class="glass near" id="near">
-        <svg id="near-svg" role="img" aria-label="Odległość obiektów od granicy Polski"></svg>
       </div>
     </div>
 
@@ -743,9 +697,9 @@ h2 .badge{background:var(--red);color:#fff;border-radius:999px;padding:2px 7px;f
       <button id="loc-btn" title="Pokaż moją lokalizację" aria-label="Moja lokalizacja"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><path d="M12 12m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/></svg></button>
     </div>
     <div class="hud lay glass" id="lay" hidden>
-      <div class="lh"><b>Mapa</b><button id="lay-x" aria-label="Zamknij">✕</button></div>
+      <div class="lh"><b>Warstwy</b><button id="lay-x" aria-label="Zamknij">✕</button></div>
       <div class="styles" id="map-style">
-        <button data-st="radar"><i class="pv pv-radar"></i>Radar</button>
+        <button data-st="radar"><i class="pv pv-radar"></i>Mapa</button>
         <button data-st="ulice"><i class="pv pv-ulice"></i>Ulice</button>
         <button data-st="sat"><i class="pv pv-sat"></i>Satelita</button>
       </div>
@@ -755,7 +709,7 @@ h2 .badge{background:var(--red);color:#fff;border-radius:999px;padding:2px 7px;f
         <label><input type="checkbox" data-ly="alarms"><span>Alarmy w Ukrainie</span></label>
         <label><input type="checkbox" data-ly="news"><span>Zdarzenia w Polsce</span></label>
         <label><input type="checkbox" data-ly="mil"><span>Samoloty wojskowe</span></label>
-        <label><input type="checkbox" data-ly="shel"><span>Schrony</span></label>
+        <label><input type="checkbox" data-ly="places"><span>Moje miejsca</span></label>
         <label><input type="checkbox" data-ly="heat"><span>Mapa cieplna tras</span></label>
         <label><input type="checkbox" data-ly="rings"><span>Pierścienie odległości</span></label>
       </div>
@@ -767,7 +721,7 @@ h2 .badge{background:var(--red);color:#fff;border-radius:999px;padding:2px 7px;f
       <summary>Legenda</summary>
       <div id="legend-rows"></div>
       <div><svg viewBox="0 0 16 16"><rect x="1" y="4" width="14" height="8" rx="2" fill="rgba(255,59,78,.35)" stroke="#ff3b4e"/></svg>Alarm lotniczy (rejon lub obwód)</div>
-      <div><svg viewBox="0 0 16 16"><path d="M1 8h14" stroke="#fff" stroke-width="2.4"/><path d="M1 8h14" stroke="#ff3b4e" stroke-width="1.2"/></svg>Granica Polski</div>
+      <div><svg viewBox="0 0 16 16"><path d="M1 8h14" stroke="#fff" stroke-width="2.4"/><path d="M1 8h14" stroke="none"/></svg>Granica Polski</div>
     </details>
 
     <div class="hud timeline glass" role="group" aria-label="Oś czasu">
@@ -785,15 +739,22 @@ h2 .badge{background:var(--red);color:#fff;border-radius:999px;padding:2px 7px;f
       <div class="att"><a href="https://neptun.in.ua/" target="_blank" rel="noopener">Дані: Карта повітряних тривог — NEPTUN</a></div>
     </div>
 
+    <div class="hud pickbar rulerbar glass" id="pickbar" hidden><span>Stuknij na mapie swoje miejsce.</span><button id="pick-x">Anuluj</button></div>
+    <div class="hud cam glass" id="cam" hidden role="group" aria-label="Kamera za obiektem">
+      <div class="cam-h"><span id="cam-ic"></span><b id="cam-t"></b><button class="btn" id="cam-next">Następny</button><button class="btn pri" id="cam-x">Zakończ</button></div>
+      <div class="cam-g"><div><span>Prędkość</span><b id="cam-v"></b></div><div><span>Kurs</span><b id="cam-h"></b></div><div><span>Do granicy</span><b id="cam-d"></b></div><div><span>Dolot</span><b id="cam-e"></b></div></div>
+      <p id="cam-p"></p>
+    </div>
     <div class="hud toast glass" id="toast" hidden role="status"></div>
   </div>
 
   <aside class="hud side glass" id="side" data-s="peek" aria-label="Panel zagrożeń">
     <div class="grab" id="grab" role="button" tabindex="0" aria-label="Rozwiń lub zwiń panel"><i></i><div class="peek"><span id="peek-l">Czekam na dane…</span><span id="peek-r"></span></div></div>
+    <div class="mini" id="mini"></div>
     <nav class="tabs" id="tabs" role="tablist" aria-label="Sekcje panelu">
-      <button role="tab" data-t="teraz" aria-selected="true">Teraz</button>
+      <button role="tab" data-t="teraz" aria-selected="true">Lista</button>
       <button role="tab" data-t="polska">Polska<i class="dot" id="tb-pl" hidden></i></button>
-      <button role="tab" data-t="schrony">Schrony</button>
+      <button role="tab" data-t="miejsca">Miejsca</button>
       <button role="tab" data-t="kom" title="Komunikaty">Alerty<i class="cnt" id="tb-kom" hidden>0</i></button>
       <button role="tab" data-t="hist">Historia</button>
       <button role="tab" data-t="ust" aria-label="Ustawienia"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065z"/><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/></svg></button>
@@ -818,6 +779,10 @@ h2 .badge{background:var(--red);color:#fff;border-radius:999px;padding:2px 7px;f
         <h2>Zdarzenia w Polsce <span class="n" id="news-n">—</span></h2>
         <p class="note">Doniesienia mediów (TVN24, RMF24, Polsat News) o dronach, pociskach i szczątkach w Polsce. Informacje niepotwierdzone przez wojsko.</p>
         <div class="list" id="news"><span class="empty">Wczytywanie…</span></div>
+      </div>
+      <div class="sec" data-tab="hist" id="ng-sec">
+        <h2>Porównanie nocy <span class="n" id="ng-n">—</span></h2>
+        <div id="ng"><span class="empty">Wczytywanie…</span></div>
       </div>
       <div class="sec" data-tab="hist" id="st-sec">
         <h2>Statystyki <span class="n" id="st-n">—</span></h2>
@@ -851,25 +816,7 @@ h2 .badge{background:var(--red);color:#fff;border-radius:999px;padding:2px 7px;f
         <h2>Alarmy przy granicy RP <span class="n" id="n-al">—</span></h2>
         <div class="chips" id="al-list"><span class="empty">Brak danych.</span></div>
       </div>
-      <div class="sec" data-tab="kom" id="msg-sec">
-        <h2>Kanały monitoringu <span class="n">Telegram</span></h2>
-        <div class="msgs" id="msgs"><span class="empty">Oczekiwanie na wiadomości…</span></div>
-      </div>
-      <div class="sec" data-tab="teraz" id="me-sec">
-        <h2>Moja okolica</h2>
-        <p class="note" id="me-info">Lokalizacja wyłączona.</p>
-        <div class="row"><button class="btn" id="me-btn">Pokaż moją lokalizację</button>
-          <select id="me-r" aria-label="Promień ostrzeżeń"><option value="50">50 km</option><option value="100">100 km</option><option value="150">150 km</option><option value="250">250 km</option><option value="400">400 km</option></select></div>
-        <p class="note">Lokalizacja zostaje tylko na tym urządzeniu. Gdy obiekt wleci w wybrany promień, aplikacja pokaże alert.</p>
-      </div>
-      <div class="sec" data-tab="schrony" id="sh-sec">
-        <h2>Najbliższe schronienie <span class="n" id="sh-n">—</span></h2>
-        <p class="note">Schrony, budowle ochronne i miejsca doraźnego schronienia (stacje metra, parkingi i przejścia podziemne) w promieniu 3 km, według OpenStreetMap. Nie każde miejsce jest otwarte przez całą dobę.</p>
-        <div class="row"><button class="btn pri" id="sh-me">Szukaj przy mnie</button><button class="btn" id="sh-map">Szukaj w środku mapy</button></div>
-        <div class="list" id="sh-list"></div>
-        <p class="note">Oficjalna mapa Państwowej Straży Pożarnej: <a href="https://www.gov.pl/web/mswia/nowe-narzedzie-pomoze-znalezc-punkty-schronienia" target="_blank" rel="noopener">„Gdzie się ukryć” – punkty schronienia PSP</a>.</p>
-      </div>
-      <div class="sec" data-tab="schrony">
+      <div class="sec" data-tab="polska">
         <h2>Gdy zawyją syreny</h2>
         <div class="signals">
           <button class="sig" data-sig="alarm"><b>Ogłoszenie alarmu</b><span>dźwięk modulowany (wznosi się i opada) przez 3 minuty</span><i>▶ posłuchaj</i></button>
@@ -877,16 +824,36 @@ h2 .badge{background:var(--red);color:#fff;border-radius:999px;padding:2px 7px;f
         </div>
         <ol class="steps">
           <li><b>Zejdź niżej.</b> Najlepiej do piwnicy, garażu podziemnego, stacji metra albo przejścia podziemnego.</li>
-          <li><b>Zasada dwóch ścian.</b> Jeśli nie możesz zejść, schroń się w korytarzu lub łazience: między Tobą a ulicą powinny być co najmniej dwie ściany.</li>
+          <li><b>Zasada dwóch ścian.</b> Jeśli nie możesz zejść, ukryj się w korytarzu lub łazience: między Tobą a ulicą powinny być co najmniej dwie ściany.</li>
           <li><b>Z dala od okien.</b> Szkło rani najczęściej. Nie wychodź na balkon i nie nagrywaj.</li>
           <li><b>Słuchaj komunikatów.</b> Alert RCB, radio, telewizja. Wróć dopiero po odwołaniu alarmu.</li>
           <li><b>Nie dotykaj szczątków</b> drona ani pocisku. Odsuń się i zadzwoń pod <a href="tel:112">112</a>.</li>
         </ol>
       </div>
-      <div class="sec" data-tab="schrony">
-        <h2>Plecak ewakuacyjny <span class="n" id="bag-n">0/0</span></h2>
-        <div class="bagbar"><i id="bag-bar"></i></div>
-        <div class="checks" id="bag"></div>
+      <div class="sec" data-tab="kom" id="msg-sec">
+        <h2>Kanały monitoringu <span class="n">Telegram</span></h2>
+        <div class="msgs" id="msgs"><span class="empty">Oczekiwanie na wiadomości…</span></div>
+      </div>
+      <div class="sec" data-tab="miejsca" id="plc-sec">
+        <h2>Moje miejsca <span class="n" id="plc-n0">—</span></h2>
+        <div class="list" id="plc"></div>
+        <form class="plcf" id="plc-f">
+          <label>Nazwa<input id="plc-n" maxlength="24" placeholder="Dom" autocomplete="off"></label>
+          <label>Miejscowość lub adres<input id="plc-q" maxlength="80" placeholder="Hajnówka" autocomplete="off"></label>
+          <button class="btn pri" id="plc-add">Znajdź i zapisz</button>
+          <button class="btn" type="button" id="plc-map">Wskaż na mapie</button>
+        </form>
+        <p class="note" id="plc-st" role="status"></p>
+      </div>
+      <div class="sec" data-tab="miejsca" id="me-sec">
+        <h2>Tu, gdzie jestem</h2>
+        <p class="note" id="me-info">Lokalizacja wyłączona.</p>
+        <button class="btn" id="me-btn">Pokaż moją lokalizację</button>
+      </div>
+      <div class="sec" data-tab="miejsca">
+        <h2>Ostrzegaj o obiektach bliżej niż</h2>
+        <select id="me-r" aria-label="Promień ostrzeżeń"><option value="50">50 km</option><option value="100">100 km</option><option value="150">150 km</option><option value="250">250 km</option><option value="400">400 km</option></select>
+        <p class="note">Alert dotyczy wszystkich zapisanych miejsc i działa, gdy aplikacja jest otwarta. Miejsca są zapisane tylko na tym urządzeniu. Wpisany adres wyszukuje OpenStreetMap; wskazanie na mapie niczego nie wysyła.</p>
       </div>
       <div class="sec" data-tab="ust" id="push-sec">
         <h2>Powiadomienia w tle</h2>
@@ -933,18 +900,17 @@ h2 .badge{background:var(--red);color:#fff;border-radius:999px;padding:2px 7px;f
 
 <nav class="bnav" id="bnav" aria-label="Menu">
   <button data-go="map" aria-current="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7l6 -3l6 3l6 -3v13l-6 3l-6 -3l-6 3v-13"/><path d="M9 4v13"/><path d="M15 7v13"/></svg><span>Mapa</span></button>
-  <button data-go="teraz"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12h-8a1 1 0 1 0 -1 1v8a9 9 0 0 0 9 -9"/><path d="M16 9a5 5 0 1 0 -7 7"/><path d="M20.486 9a9 9 0 1 0 -11.482 11.495"/></svg><span>Zagrożenia</span></button>
+  <button data-go="teraz"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12h-8a1 1 0 1 0 -1 1v8a9 9 0 0 0 9 -9"/><path d="M16 9a5 5 0 1 0 -7 7"/><path d="M20.486 9a9 9 0 1 0 -11.482 11.495"/></svg><span>Lista</span></button>
   <button data-go="polska"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5a5 5 0 0 1 7 0a5 5 0 0 0 7 0v9a5 5 0 0 1 -7 0a5 5 0 0 0 -7 0v-9z"/><path d="M5 21v-7"/></svg><span>Polska</span><i class="dot" id="bn-pl" hidden></i></button>
-  <button data-go="schrony"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3"/><path d="M9 12l2 2l4 -4"/></svg><span>Schrony</span></button>
+  <button data-go="miejsca"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M4 11l8-7l8 7v9h-5v-6h-6v6h-5z"/></svg><span>Miejsca</span></button>
   <button data-go="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg><span>Więcej</span><i class="cnt" id="bn-kom" hidden>0</i></button>
 </nav>
 <div class="more" id="more" hidden><div class="mbox">
   <button data-go="kom"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 9h8"/><path d="M8 13h6"/><path d="M18 4a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-5l-5 3v-3h-2a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3h12z"/></svg><b>Komunikaty</b><span>alerty i wiadomości</span></button>
   <button data-go="hist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M20 18v3"/><path d="M16 16v5"/><path d="M12 13v8"/><path d="M8 16v5"/><path d="M3 11c6 0 5 -5 9 -5s3 3 7 3"/></svg><b>Historia</b><span>statystyki i loty</span></button>
   <button data-go="film"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z"/><path d="M8 4v16"/><path d="M16 4v16"/><path d="M4 8h4"/><path d="M4 16h4"/><path d="M4 12h16"/><path d="M16 8h4"/><path d="M16 16h4"/></svg><b>Film z nocy</b><span>zapis ataku jako wideo</span></button>
-  <button data-go="me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0z"/></svg><b>Moja okolica</b><span>alert w promieniu</span></button>
   <button data-go="share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M18 6m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M18 18m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M8.7 10.7l6.6 -3.4"/><path d="M8.7 13.3l6.6 3.4"/></svg><b>Udostępnij</b><span>raport dnia jako obraz</span></button>
-  <button data-go="ust"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4l1.4 -1.4M17 7l1.4 -1.4"/></svg><b>Ustawienia</b><span>powiadomienia, motyw</span></button>
+  <button data-go="ust"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4l1.4 -1.4M17 7l1.4 -1.4"/></svg><b>Ustawienia</b><span>powiadomienia, próg</span></button>
   <button data-go="layers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l-8 4l8 4l8 -4l-8 -4"/><path d="M4 12l8 4l8 -4"/><path d="M4 16l8 4l8 -4"/></svg><b>Warstwy</b><span>satelita, noc, opady</span></button>
   <button data-go="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M12 12m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/></svg><b>Wyśrodkuj</b><span>cała mapa</span></button>
   <button data-go="sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 8a5 5 0 0 1 0 8"/><path d="M17.7 5a9 9 0 0 1 0 14"/><path d="M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5"/></svg><b>Dźwięk</b><span id="mb-snd">wyłączony</span></button>
