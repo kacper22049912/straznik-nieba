@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#1b1147">
 <meta name="color-scheme" content="dark">
 <link rel="manifest" href="manifest.webmanifest">
-<script>try{document.documentElement.dataset.theme=JSON.parse(localStorage.getItem("sn:theme"))||"auto"}catch(e){document.documentElement.dataset.theme="auto"}</script>
+<script>{let t="auto";try{t=JSON.parse(localStorage.getItem("sn:theme"))||"auto"}catch(e){}document.documentElement.dataset.theme=t==="light"||t==="dark"?t:matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light"}</script>
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -31,11 +31,9 @@
   --fg:#1b1147; --muted:#5b5283; --dim:#8a83aa; --glass:#fff; --glass-hi:#fff; --edge:#ece8f8; --edge-hi:#d5cdf0;
   --radar:#6a4dff; --radar-soft:#ece8ff; --red:#e0304c; --red-soft:#ffe3e6; --amber:#b86a00; --ok:#0b8a63; --tint-1:#f5f3fc; --tint-2:#ebe7f9; --danger-fg:#b01d37; --card:white; --card-p:15%;
 }
-/* ciemny motyw zmienia panel; mapa jest fioletowa zawsze */
+/* data-theme to zawsze "light" albo "dark"; ustawienie automatyczne rozstrzyga skrypt */
 :root[data-theme="dark"]{--fg:#fff; --muted:#c5bbef; --dim:#9a8ecb; --glass:#241857; --glass-hi:#2c1f66; --edge:#382a78; --edge-hi:#54449c;
   --radar:#a594ff; --radar-soft:#3a2b80; --red:#ff7486; --red-soft:#57204f; --amber:#ffc23d; --ok:#3df0b5; --tint-1:#2e2169; --tint-2:#3a2b80; --danger-fg:#ffc2ca; --card:#241857; --card-p:24%;}
-@media (prefers-color-scheme:dark){:root[data-theme="auto"]{--fg:#fff; --muted:#c5bbef; --dim:#9a8ecb; --glass:#241857; --glass-hi:#2c1f66; --edge:#382a78; --edge-hi:#54449c;
-  --radar:#a594ff; --radar-soft:#3a2b80; --red:#ff7486; --red-soft:#57204f; --amber:#ffc23d; --ok:#3df0b5; --tint-1:#2e2169; --tint-2:#3a2b80; --danger-fg:#ffc2ca; --card:#241857; --card-p:24%;}}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0}
 body{background:var(--abyss);color:var(--fg);font:14px/1.45 var(--f-body);overflow:hidden;-webkit-tap-highlight-color:transparent}
@@ -265,17 +263,6 @@ select{background:var(--abyss);border:1px solid var(--edge-hi);border-radius:8px
 .tlabel small{display:block;color:var(--dim);font-weight:400;font-size:10px}
 .timeline select{flex:none;padding:5px 6px;font-size:12px}
 
-.ticker{left:max(14px,env(safe-area-inset-left,0px));right:max(14px,env(safe-area-inset-right,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));height:38px;display:flex;align-items:center;overflow:hidden;border-radius:10px}
-.ticker .lab{flex:none;height:100%;display:flex;align-items:center;gap:8px;padding:0 12px;font:700 12px/1 var(--f-disp);letter-spacing:0;text-transform:none;background:rgba(255,59,78,.16);border-right:1px solid var(--edge);color:var(--tick-fg)}
-.ticker .lab i{width:7px;height:7px;border-radius:50%;background:var(--red);box-shadow:0 0 8px var(--red);animation:blinkdot 1s infinite}
-.ticker .vp{flex:1;min-width:0;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent);mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent)}
-.ticker .rail{display:inline-flex;gap:40px;white-space:nowrap;padding-left:20px;animation:scroll var(--dur,80s) linear infinite;font-size:13px}
-.ticker .rail span b{font:600 11px var(--f-mono);color:var(--radar);margin-right:8px}
-.ticker .rail span time{font:500 11px var(--f-mono);color:var(--dim);margin-right:8px}
-.ticker:hover .rail{animation-play-state:paused}
-@keyframes scroll{to{transform:translateX(-50%)}}
-.ticker .att{flex:none;padding:0 12px;font:500 11px var(--f-mono);border-left:1px solid var(--edge);height:100%;display:flex;align-items:center}
-.ticker .att a{color:var(--muted);text-decoration:none}
 
 .legend{left:max(14px,env(safe-area-inset-left,0px));bottom:calc(var(--bottom) + 8px);padding:10px 12px;display:grid;gap:5px;font-size:11.5px;color:var(--muted)}
 .legend div{display:flex;align-items:center;gap:8px}
@@ -287,7 +274,7 @@ select{background:var(--abyss);border:1px solid var(--edge-hi);border-radius:8px
 .toast{left:50%;bottom:calc(var(--bottom) + 18px);transform:translateX(-50%);padding:10px 16px;border-radius:12px;font-size:13px;max-width:calc(100% - 32px)}
 
 .boot .hud{opacity:0}
-.hud.side{transition-delay:.25s}.hud.timeline{transition-delay:.35s}.hud.ticker{transition-delay:.45s}
+.hud.side{transition-delay:.25s}.hud.timeline{transition-delay:.35s}
 
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
@@ -352,7 +339,7 @@ select{background:var(--abyss);border:1px solid var(--edge-hi);border-radius:8px
   .banner span{font-size:11px;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
   .banner .bx{font-size:18px;padding:0 2px}
   .histflag{top:auto;bottom:calc(var(--bottom) + 6px);font-size:11px;padding:6px 6px 6px 12px}
-  .legend,.ticker,.leaflet-control-zoom{display:none}
+  .legend,.leaflet-control-zoom{display:none}
   .leaflet-bottom.leaflet-right{right:4px;bottom:calc(var(--bottom) + 2px)}
   .timeline{left:max(6px,env(safe-area-inset-left,0px));right:max(6px,env(safe-area-inset-right,0px));bottom:calc(var(--peek) + 6px + env(safe-area-inset-bottom,0px));height:var(--tl);gap:5px;padding:0 5px}
   #t-speed{display:none}
@@ -734,12 +721,6 @@ h2 .badge{background:var(--red);color:#fff;border-radius:999px;padding:2px 7px;f
       <div class="tlabel" id="t-label">na żywo<small>—</small></div>
     </div>
 
-    <div class="hud ticker glass">
-      <div class="lab"><i></i>Telegram</div>
-      <div class="vp"><div class="rail" id="rail"><span>Oczekiwanie na wiadomości z kanałów monitoringu…</span></div></div>
-      <div class="att"><a href="https://neptun.in.ua/" target="_blank" rel="noopener">Дані: Карта повітряних тривог — NEPTUN</a></div>
-    </div>
-
     <div class="hud pickbar rulerbar glass" id="pickbar" hidden><span>Stuknij na mapie swoje miejsce.</span><button id="pick-x">Anuluj</button></div>
     <div class="hud cam glass" id="cam" hidden role="group" aria-label="Kamera za obiektem">
       <div class="cam-h"><span id="cam-ic"></span><b id="cam-t"></b><button class="btn" id="cam-next">Następny</button><button class="btn pri" id="cam-x">Zakończ</button></div>
@@ -929,7 +910,7 @@ h2 .badge{background:var(--red);color:#fff;border-radius:999px;padding:2px 7px;f
   <button data-go="layers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l-8 4l8 4l8 -4l-8 -4"/><path d="M4 12l8 4l8 -4"/><path d="M4 16l8 4l8 -4"/></svg><b>Warstwy</b><span>satelita, noc, opady</span></button>
   <button data-go="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M12 12m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/></svg><b>Wyśrodkuj</b><span>cała mapa</span></button>
   <button data-go="sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 8a5 5 0 0 1 0 8"/><path d="M17.7 5a9 9 0 0 1 0 14"/><path d="M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5"/></svg><b>Dźwięk</b><span id="mb-snd">wyłączony</span></button>
-  <button data-go="theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z"/></svg><b>Motyw</b><span>jasny / ciemny</span></button>
+  <button data-go="theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z"/></svg><b>Motyw</b><span id="mb-theme">jasny</span></button>
 </div></div>
 <div id="share" hidden role="dialog" aria-label="Udostępnij statystyki"><div class="box">
   <div class="hd"><b>Udostępnij</b><button class="btn" id="share-x" aria-label="Zamknij">✕</button></div>

@@ -50,9 +50,11 @@ const TYPES = {
 };
 const TM = t => TYPES[t] || TYPES.unknown;
 const INK = m => m.i ? "#1b1147" : "#fff", CS = m => `--c:${m.c};--ic:${INK(m)}`;   // tło znacznika i kolor sylwetki
-const themeSetting = () => document.documentElement.dataset.theme || "auto";
-const PAL = { land: "#2a1d66", ua: "#3a2a86", line: "#43358c", lineX: "#8171d8", obl: "#4a3a9b", pl: "#6a4dff", plLine: "#ffffff", acc: "#6a4dff", rad: "190,175,255", hist: "255,194,61", sub: "#ddd5ff", labelBg: "rgba(27,17,71,.92)", flow: "#ffffff", meta: "#1b1147" };
-const P = () => PAL;
+const themeSetting = () => store.get("theme", "auto"), sysDark = matchMedia("(prefers-color-scheme: dark)"), isDark = () => document.documentElement.dataset.theme === "dark";
+const PAL = { land: "#2a1d66", ua: "#3a2a86", line: "#43358c", lineX: "#8171d8", obl: "#4a3a9b", pl: "#6a4dff", plLine: "#ffffff", acc: "#6a4dff", rad: "190,175,255", sub: "#ddd5ff", flow: "#ffffff", under: "rgba(20,11,58,.55)", woj: "#9a86ff", riv: "#8f9cff", lak: "#6f7dea", ring: ["#3df0b5", "#ffc23d", "#ff5b6e"], meta: "#1b1147" };
+const PAL_L = { land: "#f2effc", ua: "#dfd8f8", line: "#c3b9e8", lineX: "#8f80d2", obl: "#c0b4ea", pl: "#b3a4ff", plLine: "#4a2be0", acc: "#5637f2", rad: "106,77,255", sub: "#4b3f85", flow: "#1b1147", under: "rgba(255,255,255,.8)", woj: "#8a75f0", riv: "#7f93ea", lak: "#93a5f0", ring: ["#00a578", "#e88a00", "#e0304c"], meta: "#ccc4ee" };
+// na zdjęciach satelitarnych kreski i napisy są jasne w obu motywach
+const pal = () => isDark() || mapStyle === "sat" ? PAL : PAL_L, P = pal;
 const icon = (t, rot) => `<svg viewBox="0 0 64 64"${rot != null ? ` style="transform:rotate(${Math.round(rot)}deg)"` : ""}>${SVG[t] || SVG.unknown}</svg>`;
 $("legend-rows").innerHTML = Object.entries(TYPES).map(([k, m]) => `<div><span class="bdg" style="${CS(m)}">${icon(k)}</span>${m.n}</div>`).join("");
 setTimeout(() => { $("legend-rows").innerHTML += ["missile", "drone", "explosion", "debris"].map(k => `<div><span style="color:${INC[k].c}">${incIcon(k)}</span>W Polsce: ${INC[k].n.toLowerCase()}</div>`).join("") + `<div><span style="color:#4f9dff">${JET("tank")}</span>Samolot wojskowy (ADS-B)</div>` }, 0);
@@ -65,7 +67,7 @@ const map = L.map("map", { renderer: baseR, zoomSnap: 0, scrollWheelZoom: false,
 L.control.zoom({ position: "bottomright" }).addTo(map);
 L.control.scale({ imperial: false, position: "bottomright" }).addTo(map);
 // styl mapy: radar (własna mapa, ulice dopiero po przybliżeniu), ulice albo zdjęcia satelitarne
-const streetUrl = () => `https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png`;
+const streetUrl = () => `https://{s}.basemaps.cartocdn.com/${isDark() ? "dark_all" : "light_all"}/{z}/{x}/{y}{r}.png`;
 const OSM_ATTR = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> © <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>';
 const streets = L.tileLayer(streetUrl(), { subdomains: "abcd", maxZoom: 19, attribution: OSM_ATTR });
 const sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, maxNativeZoom: 18, attribution: "Zdjęcia: Esri, Maxar, Earthstar Geographics" });
@@ -115,7 +117,7 @@ let laterT = 0, laterAt = 0;
 function later() { if (laterT) return; laterAt = performance.now(); const go = () => { if (busy() && performance.now() - laterAt < 4000) { laterT = setTimeout(go, 150); return } laterT = 0; if (live.haveData && mode === "live") recompute() }; laterT = setTimeout(go, 150) }
 const HOME = () => mobile() ? [[48.4, 14.1], [54.9, 30.8]] : [[45.4, 13.9], [55, 38.5]];
 const cssPx = n => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(n)) || 0;
-const homePad = () => ({ paddingTopLeft: [mobile() ? 0 : 14, (cssPx("--hud-b") || 100) + (mobile() ? 4 : -10)], paddingBottomRight: [mobile() ? 0 : cssPx("--panel") + 76, mobile() ? cssPx("--peek") + cssPx("--tl") + 58 : 124] });
+const homePad = () => ({ paddingTopLeft: [mobile() ? 0 : 14, (cssPx("--hud-b") || 100) + (mobile() ? 4 : -10)], paddingBottomRight: [mobile() ? 0 : cssPx("--panel") + 76, mobile() ? cssPx("--peek") + cssPx("--tl") + 58 : 80] });
 let userMoved = false; const cam = { id: null, hold: 0 };
 // wysokość górnego paska: baner i dopasowanie mapy zaczynają się pod nim
 function measureHud() {   // offset*, a nie getBoundingClientRect: animacja wejścia nie zaburza pomiaru
@@ -146,8 +148,10 @@ function styleBase() {
   const p = P();
   for (const [k, l] of base.nei) l.setStyle({ color: k === "UA" ? p.lineX : p.line, fillColor: k === "UA" ? p.ua : p.land });
   for (const l of base.obl) l.setStyle({ color: p.obl });
+  for (const l of base.woj) l.setStyle({ color: p.woj });
+  for (const l of base.wat) l.setStyle(l instanceof L.Polygon ? { fillColor: p.lak } : { color: p.riv });
   if (base.pl.length) { base.pl[0].setStyle({ fillColor: p.pl }); for (const n of [1, 2, 3]) base.pl[n].setStyle({ color: p.plLine }) }
-  const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = p.meta;
+  const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = (isDark() ? PAL : PAL_L).meta;
 }
 styleBase(); baseReady = true; updStreets();
 const label = (ll, html, cls) => L.marker(ll, { interactive: false, keyboard: false, icon: L.divIcon({ className: "", html: `<div class="${cls}">${html}</div>`, iconSize: null, iconAnchor: [3, 7] }) });
@@ -187,7 +191,7 @@ let lastFrame = 0;
 // światło okrążające granicę Polski: miętowe, bursztynowe albo koralowe, zależnie od stanu
 const RING = (() => { let best = []; const walk = x => { if (!Array.isArray(x)) return; if (Array.isArray(x[0]) && typeof x[0][0] === "number") { if (x.length > best.length) best = x } else x.forEach(walk) }; walk(G.PL || []); let s = 0; return best.map((p, i) => { if (i) s += km(best[i - 1], p); return [p[0], p[1], s] }) })();
 function drawBorder(ts) {
-  if (reduce || RING.length < 9 || map.getZoom() > 9 || mapStyle === "sat") return; const len = RING[RING.length - 1][2], l = +document.body.dataset.l || 0, col = ["#3df0b5", "#ffc23d", "#ff5b6e"][l], head = (ts / 1000 * len / [26, 16, 8][l]) % len, tail = len * .16;
+  if (reduce || RING.length < 9 || map.getZoom() > 9 || mapStyle === "sat") return; const len = RING[RING.length - 1][2], l = +document.body.dataset.l || 0, col = P().ring[l], head = (ts / 1000 * len / [26, 16, 8][l]) % len, tail = len * .16;
   const P2 = []; for (let k = 0; k < 2; k++) for (const q of RING) { const dd = head + len - q[2] - k * len; if (dd >= 0 && dd <= tail) { const p = map.latLngToContainerPoint([q[0], q[1]]); P2.push([p.x, p.y, 1 - dd / tail]) } }
   // każda warstwa to jedna ciągła linia od coraz dalszego miejsca, więc blask rośnie płynnie i bez zgrubień
   cx.lineCap = cx.lineJoin = "round"; cx.strokeStyle = col;
@@ -214,7 +218,7 @@ function paint(ts) {
     const ing = grouped.has(t.id); if (isSel) drawReach(t, here, col);
     if (pts.length > 1) {   // ślad: ciemna podkładka, kolor gęstniejący ku obiektowi, płynące światło
       cx.lineCap = "round"; cx.lineJoin = "round"; const line = () => { cx.beginPath(); cx.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) cx.lineTo(pts[i].x, pts[i].y) };
-      line(); cx.strokeStyle = "rgba(20,11,58,.55)"; cx.lineWidth = isSel ? 8 : 5; cx.globalAlpha = ing ? .4 : 1; cx.stroke();
+      line(); cx.strokeStyle = PP.under; cx.lineWidth = isSel ? 8 : 5; cx.globalAlpha = ing ? .4 : 1; cx.stroke();
       const g = cx.createLinearGradient(pts[0].x, pts[0].y, here.x, here.y); g.addColorStop(0, col + "33"); g.addColorStop(1, col); if (Math.hypot(pts[0].x - here.x, pts[0].y - here.y) < 2) { g.addColorStop(0, col) }
       line(); cx.strokeStyle = isSel ? col : g; cx.lineWidth = isSel ? 4 : 2.6; cx.globalAlpha = ing ? .35 : .95; cx.stroke(); cx.globalAlpha = 1;
       if (!reduce && !ing) { let len = 0; for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
@@ -368,7 +372,7 @@ function drawRoute(ts) {
   const col = TM(route.type).c, P = route.pts.map(p => map.latLngToContainerPoint([p[1], p[2]]));
   cx.setLineDash([2, 5]); cx.beginPath(); cx.moveTo(P[0].x, P[0].y); for (const q of P) cx.lineTo(q.x, q.y); cx.strokeStyle = col; cx.globalAlpha = .5; cx.lineWidth = 1.5; cx.stroke(); cx.setLineDash([]); cx.globalAlpha = 1;
   cx.beginPath(); cx.arc(P[0].x, P[0].y, 4, 0, 7); cx.strokeStyle = col; cx.lineWidth = 2; cx.stroke();
-  const PP = PAL; cx.fillStyle = PP.sub; cx.font = "600 11.5px 'Onest',sans-serif"; cx.fillText("start " + hm(route.pts[0][0]), P[0].x + 7, P[0].y - 6);
+  const PP = pal(); cx.fillStyle = PP.sub; cx.font = "600 11.5px 'Onest',sans-serif"; cx.fillText("start " + hm(route.pts[0][0]), P[0].x + 7, P[0].y - 6);
   if (!replay) return;
   const dur = replay.dur, p = Math.min(1, (ts - replay.start) / dur);
   if (ts - replay.start > dur + 1800) { replay = null; renderDetail(); return }
@@ -384,7 +388,7 @@ function drawRoute(ts) {
   cx.fillStyle = col; cx.shadowColor = col; cx.shadowBlur = 20; cx.fill(); cx.restore(); cx.shadowBlur = 0;
   cx.beginPath(); cx.arc(H.x, H.y, 16 + 6 * Math.sin(ts / 120), 0, 7); cx.strokeStyle = col; cx.globalAlpha = .5; cx.lineWidth = 1.5; cx.stroke(); cx.globalAlpha = 1;
   const lbl = hm(tt); cx.font = "700 12px 'Onest',sans-serif"; const w = cx.measureText(lbl).width + 12;
-  cx.fillStyle = PP.labelBg; cx.fillRect(H.x + 16, H.y - 26, w, 20); cx.strokeStyle = col; cx.lineWidth = 1; cx.strokeRect(H.x + 16, H.y - 26, w, 20);
+  cx.fillStyle = "rgba(27,17,71,.92)"; cx.fillRect(H.x + 16, H.y - 26, w, 20); cx.strokeStyle = col; cx.lineWidth = 1; cx.strokeRect(H.x + 16, H.y - 26, w, 20);
   cx.fillStyle = "#fff"; cx.fillText(lbl, H.x + 22, H.y - 12)
 }
 function startReplay() {
@@ -602,7 +606,7 @@ function drawReach(o, here, col) {
   T.slice().reverse().forEach((m, i) => {
     const d = o.speed * m / 60, P = []; for (let a = -25; a <= 25; a += 5) P.push(map.latLngToContainerPoint(move(o.pos, o.hdg + a, d)));
     cx.beginPath(); cx.moveTo(here.x, here.y); for (const p of P) cx.lineTo(p.x, p.y); cx.closePath(); cx.fillStyle = col; cx.globalAlpha = .13; cx.fill();
-    cx.beginPath(); P.forEach((p, k) => k ? cx.lineTo(p.x, p.y) : cx.moveTo(p.x, p.y)); cx.strokeStyle = "#fff"; cx.globalAlpha = .75; cx.lineWidth = 1.5; cx.stroke(); cx.globalAlpha = 1;
+    cx.beginPath(); P.forEach((p, k) => k ? cx.lineTo(p.x, p.y) : cx.moveTo(p.x, p.y)); cx.strokeStyle = pal().flow; cx.globalAlpha = .75; cx.lineWidth = 1.5; cx.stroke(); cx.globalAlpha = 1;
     const e = P[P.length - 1], w = `${m} min`; cx.font = "700 12px 'Onest',sans-serif"; const tw = cx.measureText(w).width; cx.fillStyle = "#1b1147"; cx.beginPath(); cx.roundRect ? cx.roundRect(e.x - tw / 2 - 7, e.y - 10, tw + 14, 20, 10) : cx.rect(e.x - tw / 2 - 7, e.y - 10, tw + 14, 20); cx.fill(); cx.fillStyle = "#fff"; cx.fillText(w, e.x - tw / 2, e.y + 4)
   })
 }
@@ -857,9 +861,7 @@ const refreshAlerts = () => renderAlerts(mode === "hist" ? normCompact(histAlert
 function renderTicker() {
   if (!messages.length) return;
   const tx = m => m.pl || m.text;
-  const items = messages.slice(0, 25).map(m => `<span><time>${hm(m.date)}</time><b>${esc(m.channel)}</b>${esc(String(tx(m)).replace(/\s+/g, " ").slice(0, 180))}</span>`).join("");
   $("msgs").innerHTML = messages.slice(0, 12).map(m => `<div><span>${hm(m.date)} · <b>${esc(m.channel)}</b>${m.pl ? " · przetłumaczone" : /[а-яіїєґ]/i.test(m.text) ? " · tłumaczenie w kolejce" : ""}</span>${esc(String(tx(m)).slice(0, 400))}${m.pl && m.pl !== m.text ? `<details class="orig"><summary>oryginał ▸</summary>${esc(String(m.text).slice(0, 400))}</details>` : ""}</div>`).join("");
-  const rail = $("rail"); rail.innerHTML = items + items; rail.style.setProperty("--dur", Math.max(40, messages.slice(0, 25).reduce((a, m) => a + Math.min(180, String(m.text).length), 0) / 9) + "s")
 }
 
 /* ---------- komunikaty ---------- */
@@ -1155,22 +1157,22 @@ const tcv = $("t-canvas"), tcx = tcv.getContext("2d");
 function drawTrack() {
   const r = tcv.getBoundingClientRect(); if (!r.width) return; const d = Math.min(2, devicePixelRatio || 1);
   if (tcv.width !== Math.round(r.width * d)) { tcv.width = Math.round(r.width * d); tcv.height = Math.round(r.height * d) }
-  tcx.setTransform(d, 0, 0, d, 0, 0); tcx.clearRect(0, 0, r.width, r.height);
+  const tp = isDark() ? PAL : PAL_L; tcx.setTransform(d, 0, 0, d, 0, 0); tcx.clearRect(0, 0, r.width, r.height);
   const [a, b] = trange(), W = r.width, H = r.height, base = H - 12;
-  tcx.fillStyle = `rgba(${P().rad},.05)`; tcx.fillRect(0, 4, W, base - 4);
+  tcx.fillStyle = `rgba(${tp.rad},.05)`; tcx.fillRect(0, 4, W, base - 4);
   const max = Math.max(4, ...bars.map(x => x.v)), bw = W / Math.max(1, bars.length);
   bars.forEach((x, i) => {
     if (x.al) { tcx.fillStyle = "rgba(255,59,78,.85)"; tcx.fillRect(i * bw, 4, bw, 2.5) }
     if (!x.v) return; const h = Math.max(2, (base - 10) * x.v / max);
-    tcx.fillStyle = x.near ? "rgba(255,59,78,.85)" : mode === "hist" ? "rgba(255,190,80,.55)" : `rgba(${P().rad},.6)`; tcx.fillRect(i * bw + .5, base - h, Math.max(1, bw - 1), h)
+    tcx.fillStyle = x.near ? "rgba(255,59,78,.85)" : mode === "hist" ? "rgba(255,190,80,.55)" : `rgba(${tp.rad},.6)`; tcx.fillRect(i * bw + .5, base - h, Math.max(1, bw - 1), h)
   });
-  if (!hist.snaps.length) { tcx.fillStyle = "#cfc6f5"; tcx.font = "500 11px 'Onest',sans-serif"; tcx.fillText(WORKER ? "Wczytywanie historii…" : "Historia zapisuje się od otwarcia strony (co minutę)", 8, base / 2 + 6) }
-  tcx.fillStyle = "#cfc6f5"; tcx.font = "500 11px 'Onest',sans-serif";
+  if (!hist.snaps.length) { tcx.fillStyle = tp.sub; tcx.font = "500 11px 'Onest',sans-serif"; tcx.fillText(WORKER ? "Wczytywanie historii…" : "Historia zapisuje się od otwarcia strony (co minutę)", 8, base / 2 + 6) }
+  tcx.fillStyle = tp.sub; tcx.font = "500 11px 'Onest',sans-serif";
   const stepH = hist.hours > 6 ? 2 : 1, first = Math.ceil(a / 3600e3 / stepH) * stepH * 3600e3;
   const every = Math.max(1, Math.ceil(40 / (W / ((b - a) / (stepH * 3600e3))))); let n = 0;
   for (let t = first; t < b; t += stepH * 3600e3, n++) { const x = (t - a) / (b - a) * W; tcx.fillRect(x, base, 1, 4); if (n % every === 0) tcx.fillText(hm(t), Math.min(W - 26, x + 3), H - 1) }
   const cur = mode === "hist" ? histTime : b, x = (cur - a) / (b - a) * W;
-  tcx.fillStyle = mode === "hist" ? "#ffc24a" : "#3be39b"; tcx.fillRect(Math.min(W - 2, Math.max(0, x - 1)), 0, 2, base + 2);
+  tcx.fillStyle = mode === "hist" ? "#ffc24a" : isDark() ? "#3be39b" : "#00a578"; tcx.fillRect(Math.min(W - 2, Math.max(0, x - 1)), 0, 2, base + 2);
   tcx.beginPath(); tcx.arc(Math.min(W - 4, Math.max(4, x)), 4, 4, 0, 7); tcx.fill()
 }
 function setLabel() {
@@ -1299,18 +1301,17 @@ async function checkServer() {
 
 /* ---------- motyw ---------- */
 const SUN = '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="3.2" fill="currentColor"/><g stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M8 1v1.6M8 13.4V15M1 8h1.6M13.4 8H15M3 3l1.1 1.1M11.9 11.9 13 13M3 13l1.1-1.1M11.9 4.1 13 3"/></g></svg>',
-  MOON = '<svg viewBox="0 0 16 16"><path fill="currentColor" d="M10.8 1.6a6.6 6.6 0 1 0 3.6 10.7A5.6 5.6 0 0 1 10.8 1.6z"/></svg>',
-  AUTO = '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path fill="currentColor" d="M8 1.8a6.2 6.2 0 0 1 0 12.4z"/></svg>';
+  MOON = '<svg viewBox="0 0 16 16"><path fill="currentColor" d="M10.8 1.6a6.6 6.6 0 1 0 3.6 10.7A5.6 5.6 0 0 1 10.8 1.6z"/></svg>';
 function setTheme(t) {
-  document.documentElement.dataset.theme = t; store.set("theme", t);
-  $("theme-btn").innerHTML = t === "light" ? SUN : t === "dark" ? MOON : AUTO;
-  $("theme-btn").title = "Motyw: " + { auto: "automatyczny", light: "jasny", dark: "ciemny" }[t];
+  store.set("theme", t); const dk = t === "dark" || t === "auto" && sysDark.matches; document.documentElement.dataset.theme = dk ? "dark" : "light";
+  $("theme-btn").innerHTML = dk ? SUN : MOON; $("theme-btn").title = dk ? "Włącz jasny motyw" : "Włącz ciemny motyw"; $("theme-btn").setAttribute("aria-label", $("theme-btn").title);
+  $("mb-theme").textContent = (dk ? "ciemny" : "jasny") + (t === "auto" ? " (auto)" : "");
   for (const b of $("theme-seg").querySelectorAll("button")) b.setAttribute("aria-pressed", b.dataset.t === t);
-  styleBase(); if (map.hasLayer(streets)) streets.setUrl(streetUrl()); updStreets(); lastAlertsKey = ""; refreshAlerts(); if (live.haveData || mode === "hist") recompute(); drawTrack()
+  styleBase(); applyLayers(); if (map.hasLayer(streets)) streets.setUrl(streetUrl()); updStreets(); lastAlertsKey = ""; refreshAlerts(); if (live.haveData || mode === "hist") recompute(); drawTrack()
 }
-$("theme-btn").onclick = () => setTheme({ auto: "light", light: "dark", dark: "auto" }[themeSetting()]);
+$("theme-btn").onclick = () => setTheme(isDark() ? "light" : "dark");
 $("theme-seg").addEventListener("click", e => { const b = e.target.closest("button"); if (b) setTheme(b.dataset.t) });
-matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => { if (themeSetting() === "auto") setTheme("auto") });
+sysDark.addEventListener("change", () => { if (themeSetting() === "auto") setTheme("auto") });
 
 /* ---------- porównanie nocy (20:00–7:00, z zapisu godzinowego na serwerze) ---------- */
 let nights = [], nightSel = null, nightsT = 0;
@@ -1816,8 +1817,8 @@ function nightPolygon(t = new Date()) {
 }
 function drawNight() {
   nightLayer.clearLayers(); if (!LY.night) return;
-  const poly = nightPolygon(), dark = true;
-  for (const [w, o] of [[0, dark ? .32 : .16], [1, 0]]) if (!w) L.polygon(poly, { pane: "night", renderer: nightR, stroke: false, fillColor: dark ? "#000814" : "#1b2a4a", fillOpacity: o, interactive: false }).addTo(nightLayer);
+  const poly = nightPolygon(), dark = isDark();
+  for (const [w, o] of [[0, dark ? .32 : .1], [1, 0]]) if (!w) L.polygon(poly, { pane: "night", renderer: nightR, stroke: false, fillColor: dark ? "#000814" : "#1b2a4a", fillOpacity: o, interactive: false }).addTo(nightLayer);
   L.polyline(poly.slice(0, -2), { pane: "night", color: "#ffb020", weight: 1, opacity: .45, dashArray: "2 6", interactive: false }).addTo(nightLayer);
 }
 // opady z RainViewer (ostatni obraz radarowy, odświeżany co 10 min)
@@ -1851,7 +1852,7 @@ function applyLayers() {
 LY.mil = milOn; LY.heat = heatOn;
 $("lay").addEventListener("change", e => { const k = e.target.dataset.ly; if (!k) return; LY[k] = e.target.checked; store.set("layers", { night: LY.night, rain: LY.rain, alarms: LY.alarms, news: LY.news, places: LY.places, rings: LY.rings });
   if (k === "rings" && LY.rings && !me) { $("lay-note").textContent = "Pierścienie rysuję wokół Twojej lokalizacji – zezwól na nią."; $("me-btn").click() } applyLayers() });
-$("map-style").addEventListener("click", e => { const b = e.target.closest("button[data-st]"); if (!b) return; mapStyle = b.dataset.st; store.set("mapStyle", mapStyle); updStreets(); applyLayers();
+$("map-style").addEventListener("click", e => { const b = e.target.closest("button[data-st]"); if (!b) return; mapStyle = b.dataset.st; store.set("mapStyle", mapStyle); styleBase(); updStreets(); applyLayers();
   if (mapStyle !== "radar" && map.getZoom() < 6) { userMoved = true; map.flyTo(map.getCenter(), 6.5, { duration: .6 }) } });
 $("mil-on").addEventListener("change", () => { LY.mil = milOn; applyLayers() }); $("heat-on").addEventListener("change", () => { LY.heat = heatOn; applyLayers() });
 const toggleLay = force => { const h = force != null ? !force : !$("lay").hidden; $("lay").hidden = h; $("lay-btn").setAttribute("aria-pressed", !h) };
