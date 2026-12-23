@@ -58,7 +58,10 @@ $("legend-rows").innerHTML = Object.entries(TYPES).map(([k, m]) => `<div><span c
 setTimeout(() => { $("legend-rows").innerHTML += ["missile", "drone", "explosion", "debris"].map(k => `<div><span style="color:${INC[k].c}">${incIcon(k)}</span>W Polsce: ${INC[k].n.toLowerCase()}</div>`).join("") + `<div><span style="color:#4f9dff">${JET("tank")}</span>Samolot wojskowy (ADS-B)</div>` }, 0);
 
 /* ---------- mapa ---------- */
-const map = L.map("map", { zoomSnap: .25, minZoom: 4, maxZoom: 17, zoomControl: false, attributionControl: false, preferCanvas: true, maxBounds: [[8, -20], [72, 75]] });
+let zooming = false, zanim = false;
+// mapa rysowana jest z dużym zapasem poza ekranem, żeby przy przesuwaniu nie było pustych brzegów
+const PADV = Math.min(innerWidth, innerHeight) < 600 ? .8 : .45, baseR = L.canvas({ padding: PADV });
+const map = L.map("map", { renderer: baseR, zoomSnap: 0, scrollWheelZoom: false, inertiaDeceleration: 2200, easeLinearity: .16, bounceAtZoomLimits: false, minZoom: 4, maxZoom: 17, zoomControl: false, attributionControl: false, preferCanvas: true, maxBounds: [[8, -20], [72, 75]] });
 L.control.zoom({ position: "bottomright" }).addTo(map);
 L.control.scale({ imperial: false, position: "bottomright" }).addTo(map);
 // styl mapy: radar (własna mapa, ulice dopiero po przybliżeniu), ulice albo zdjęcia satelitarne
@@ -79,28 +82,62 @@ function updStreets() {
   const fo = !tiles ? 1 : tiles === "sat" ? 0 : (z >= 9.5 ? 0 : .35);
   for (const [, l] of base.nei) l.setStyle({ fillOpacity: fo });
   if (base.pl.length) base.pl[0].setStyle({ fillOpacity: !tiles ? 1 : tiles === "sat" ? 0 : (z >= 9.5 ? .06 : .3) });
+  const wOn = !tiles; if (base.wOn !== wOn) { base.wOn = wOn; for (const l of base.wat) l.setStyle(l instanceof L.Polygon ? { fillOpacity: wOn ? .55 : 0 } : { opacity: wOn ? .75 : 0 }) }
   map.getContainer().classList.toggle("map-sat", tiles === "sat");
 }
 map.on("zoomend", updStreets);
-const svgR = L.svg({ padding: .3 });
+const svgR = L.svg({ padding: PADV });
+// przy długim przeciąganiu dorysowujemy brzegi, zanim skończy się zapas
+let ctr0 = null; map.on("moveend", () => ctr0 = null);
+map.on("move", () => {
+  if (zooming) return; const p = map._getMapPanePos(); if (!ctr0) { ctr0 = p.clone(); return }
+  const s = map.getSize(); if (Math.abs(p.x - ctr0.x) > s.x * PADV * .55 || Math.abs(p.y - ctr0.y) > s.y * PADV * .55) { ctr0 = p.clone(); for (const l of [baseR, svgR, nightR]) if (l._map) l._update() }
+});
+// kółko myszy i gładzik: ciągłe przybliżanie w stronę kursora
+{
+  let goal = 0, on = false, at = null, raf = 0;
+  const step = () => {
+    const z = map.getZoom(), d = goal - z, end = Math.abs(d) < .004, nz = end ? goal : z + d * .2, half = map.getSize().divideBy(2);
+    map._move(map.unproject(map.project(at.ll, nz).subtract(at.p.subtract(half)), nz), nz, { pinch: true, round: false });
+    if (end) { on = false; map._moveEnd(true) } else raf = requestAnimationFrame(step)
+  };
+  map.getContainer().addEventListener("wheel", e => {
+    e.preventDefault(); if (zanim) return; const p = map.mouseEventToContainerPoint(e), k = e.deltaMode === 1 ? 22 : e.deltaMode === 2 ? 300 : 1;
+    if (!on) { map._stop(); goal = map.getZoom() } at = { p, ll: map.containerPointToLatLng(p) };
+    goal = Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), goal - Math.max(-240, Math.min(240, e.deltaY * k)) * (e.ctrlKey ? .012 : .0045)));
+    if (!on) { on = true; map._moveStart(true, false); raf = requestAnimationFrame(step) }
+  }, { passive: false });
+  map.on("mousedown", () => { if (on) { cancelAnimationFrame(raf); on = false; map._moveEnd(true) } })
+}
+// gdy ktoś przesuwa mapę albo przewija listę, odświeżanie danych czeka na koniec ruchu
+let busyT = 0; const hold = () => busyT = performance.now() + 260, busy = () => zooming || performance.now() < busyT; map.on("move zoom", hold);
+let laterT = 0, laterAt = 0;
+function later() { if (laterT) return; laterAt = performance.now(); const go = () => { if (busy() && performance.now() - laterAt < 4000) { laterT = setTimeout(go, 150); return } laterT = 0; if (live.haveData && mode === "live") recompute() }; laterT = setTimeout(go, 150) }
 const HOME = () => mobile() ? [[48.4, 14.1], [54.9, 30.8]] : [[45.4, 13.9], [55, 38.5]];
 const cssPx = n => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(n)) || 0;
 const homePad = () => ({ paddingTopLeft: [mobile() ? 0 : 14, (cssPx("--hud-b") || 100) + (mobile() ? 4 : -10)], paddingBottomRight: [mobile() ? 0 : cssPx("--panel") + 76, mobile() ? cssPx("--peek") + cssPx("--tl") + 58 : 124] });
 let userMoved = false; const cam = { id: null, hold: 0 };
 // wysokość górnego paska: baner i dopasowanie mapy zaczynają się pod nim
-function measureHud() { const t = document.querySelector(".hud.top"); if (t) document.documentElement.style.setProperty("--hud-b", Math.round(Math.max(t.getBoundingClientRect().bottom, document.querySelector(".stats").getBoundingClientRect().bottom)) + "px") }
-measureHud(); new ResizeObserver(() => { measureHud(); if (!userMoved && !cam.id) map.fitBounds(HOME(), homePad()) }).observe(document.querySelector(".hud.top"));
+function measureHud() {   // offset*, a nie getBoundingClientRect: animacja wejścia nie zaburza pomiaru
+  const t = document.querySelector(".hud.top"), s = document.querySelector(".stats"); if (t) document.documentElement.style.setProperty("--hud-b", t.offsetTop + Math.max(t.offsetHeight, s.offsetTop + s.offsetHeight) + "px")
+}
+const refit = () => { measureHud(); if (!userMoved && !cam.id) map.fitBounds(HOME(), { ...homePad(), animate: false }) };
+measureHud(); new ResizeObserver(() => performance.now() < 5000 ? refit() : measureHud()).observe(document.querySelector(".hud.top")); map.on("resize", () => setTimeout(refit, 60));
 map.fitBounds(HOME(), homePad());
 map.getContainer().addEventListener("pointerdown", () => userMoved = true);
 map.getContainer().addEventListener("wheel", () => userMoved = true, { passive: true });
 $("b-home").onclick = () => { userMoved = false; map.flyToBounds(HOME(), { ...homePad(), duration: .9 }) };
 const zcls = () => map.getContainer().classList.toggle("lowz", map.getZoom() < 6.25); map.on("zoomend", zcls); zcls();
 
-const base = { nei: [], obl: [], pl: [] };
+const base = { nei: [], obl: [], pl: [], wat: [], woj: [] };
 for (const [k, polys] of Object.entries(G)) { if (k === "PL") continue; base.nei.push([k, L.polygon(polys, { weight: 1, fillOpacity: 1, interactive: false }).addTo(map)]) }
 for (const o of UA.oblasts) base.obl.push(L.polygon(o.g, { weight: .8, fill: false, interactive: false }).addTo(map));
 if (G.PL) {
-  base.pl = [L.polygon(G.PL, { stroke: false, fillOpacity: 1, interactive: false }).addTo(map),
+  const plFill = L.polygon(G.PL, { stroke: false, fillOpacity: 1, interactive: false }).addTo(map), X = window.MAPX || { woj: [], riv: [], lak: [] };
+  for (const v of X.riv) base.wat.push(L.polyline(v[2], { color: "#8f9cff", opacity: .75, weight: v[1] <= 5 ? 2 : 1.1, smoothFactor: 1.2, interactive: false }).addTo(map));
+  for (const k of X.lak) base.wat.push(L.polygon(k, { stroke: false, fillColor: "#6f7dea", fillOpacity: .55, interactive: false }).addTo(map));
+  for (const w of X.woj) base.woj.push(L.polygon(w, { color: "#9a86ff", weight: 1.1, opacity: 1, fill: false, smoothFactor: 1.2, interactive: false }).addTo(map));
+  base.pl = [plFill,
     L.polygon(G.PL, { color: "#ff3b4e", weight: 14, opacity: .06, fill: false, interactive: false }).addTo(map),
     L.polygon(G.PL, { color: "#ff3b4e", weight: 6, opacity: .16, fill: false, interactive: false }).addTo(map),
     L.polygon(G.PL, { weight: 2.6, opacity: 1, fill: false, interactive: false }).addTo(map)];
@@ -119,8 +156,8 @@ const baseLabels = [], countryLabels = [];
   .forEach(([t, a, b, c]) => countryLabels.push({ mk: label([a, b], t, c).addTo(map), t, big: c.includes("pl") }));
 const CITIES = [["Warszawa", 52.23, 21.01, 1], ["Kraków", 50.06, 19.94, 1], ["Gdańsk", 54.35, 18.65, 1], ["Wrocław", 51.11, 17.03, 1], ["Poznań", 52.41, 16.93, 1], ["Łódź", 51.76, 19.46, 1],
   ["Lublin", 51.25, 22.57, 1], ["Rzeszów", 50.04, 22.0, 1], ["Białystok", 53.13, 23.16, 1], ["Olsztyn", 53.78, 20.49, 1], ["Kielce", 50.87, 20.63, 1], ["Szczecin", 53.43, 14.55, 1], ["Katowice", 50.26, 19.02, 1], ["Bydgoszcz", 53.12, 18.0, 1],
-  ["Zamość", 50.72, 23.25], ["Chełm", 51.14, 23.47], ["Hrubieszów", 50.81, 23.89], ["Przemyśl", 49.78, 22.77], ["Biała Podlaska", 52.03, 23.12], ["Suwałki", 54.1, 22.93], ["Włodawa", 51.55, 23.55], ["Tomaszów Lub.", 50.45, 23.42]];
-const FOREIGN = [["Lwów", 49.84, 24.03, 1], ["Łuck", 50.75, 25.34], ["Kowel", 51.21, 24.71], ["Równe", 50.62, 26.25], ["Kijów", 50.45, 30.52, 1], ["Mińsk", 53.9, 27.57, 1], ["Brześć", 52.1, 23.69], ["Grodno", 53.68, 23.83], ["Kaliningrad", 54.71, 20.51], ["Wilno", 54.69, 25.28, 1], ["Odessa", 46.48, 30.72, 1], ["Charków", 49.99, 36.23, 1], ["Tarnopol", 49.55, 25.59], ["Użhorod", 48.62, 22.29], ["Żytomierz", 50.25, 28.66]];
+  ["Zamość", 50.72, 23.25], ["Chełm", 51.14, 23.47], ["Hrubieszów", 50.81, 23.89], ["Przemyśl", 49.78, 22.77], ["Biała Podlaska", 52.03, 23.12], ["Suwałki", 54.1, 22.93], ["Włodawa", 51.55, 23.55], ["Tomaszów Lub.", 50.45, 23.42], ["Radom", 51.4, 21.15], ["Siedlce", 52.17, 22.29], ["Toruń", 53.01, 18.6], ["Elbląg", 54.16, 19.4], ["Opole", 50.67, 17.93], ["Zielona Góra", 51.94, 15.51], ["Gorzów Wlkp.", 52.73, 15.24], ["Koszalin", 54.19, 16.17], ["Częstochowa", 50.81, 19.12], ["Tarnów", 50.01, 20.99], ["Krosno", 49.69, 21.77], ["Ełk", 53.83, 22.36], ["Łomża", 53.18, 22.08], ["Płock", 52.55, 19.7], ["Hajnówka", 52.74, 23.58], ["Terespol", 52.08, 23.62]];
+const FOREIGN = [["Lwów", 49.84, 24.03, 1], ["Łuck", 50.75, 25.34], ["Kowel", 51.21, 24.71], ["Równe", 50.62, 26.25], ["Kijów", 50.45, 30.52, 1], ["Mińsk", 53.9, 27.57, 1], ["Brześć", 52.1, 23.69], ["Grodno", 53.68, 23.83], ["Kaliningrad", 54.71, 20.51], ["Wilno", 54.69, 25.28, 1], ["Odessa", 46.48, 30.72, 1], ["Charków", 49.99, 36.23, 1], ["Tarnopol", 49.55, 25.59], ["Użhorod", 48.62, 22.29], ["Żytomierz", 50.25, 28.66], ["Dniepr", 48.46, 35.04, 1], ["Donieck", 48.0, 37.8, 1], ["Zaporoże", 47.84, 35.14], ["Krzywy Róg", 47.91, 33.39], ["Mikołajów", 46.97, 31.99], ["Chersoń", 46.64, 32.62], ["Winnica", 49.23, 28.47], ["Połtawa", 49.59, 34.55], ["Sumy", 50.91, 34.8], ["Czernihów", 51.5, 31.29], ["Czerkasy", 49.44, 32.06], ["Kropywnycki", 48.51, 32.26], ["Chmielnicki", 49.42, 26.99], ["Iwano-Frankiwsk", 48.92, 24.71], ["Czerniowce", 48.29, 25.94], ["Krym", 45.3, 34.4, 1], ["Kiszyniów", 47.01, 28.86, 1], ["Praga", 50.08, 14.43, 1], ["Bratysława", 48.15, 17.11, 1], ["Koszyce", 48.72, 21.26], ["Homel", 52.43, 30.98]];
 for (const c of [...CITIES, ...FOREIGN].sort((a, b) => (b[3] || 0) - (a[3] || 0))) baseLabels.push({ mk: label([c[1], c[2]], `<i></i>${c[0]}`, "city" + (c[3] ? " cap" : "")).addTo(map), t: c[0], minor: !c[3] });
 baseLabels.push(...countryLabels);
 function nearestPLCity(p) { let b = CITIES[0], m = 1e9; for (const c of CITIES) { const d = km(p, [c[1], c[2]]); if (d < m) { m = d; b = c } } return b[0] }
@@ -137,11 +174,15 @@ const BORDER_OBL = ["Волинська область", "Львівська о�
 
 /* ---------- radar ---------- */
 map.createPane("radar"); map.getPane("radar").style.zIndex = 450; map.getPane("radar").style.pointerEvents = "none";
-const cv = document.createElement("canvas"); map.getPane("radar").appendChild(cv); const cx = cv.getContext("2d");
+const CM = 140, cv = document.createElement("canvas"); cv.className = "leaflet-zoom-animated"; map.getPane("radar").appendChild(cv); const cx = cv.getContext("2d");
 let dpr = 1;
-function sizeCanvas() { const s = map.getSize(); dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = s.x * dpr; cv.height = s.y * dpr; cv.style.width = s.x + "px"; cv.style.height = s.y + "px" }
+function sizeCanvas() { const s = map.getSize(); dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = (s.x + 2 * CM) * dpr; cv.height = (s.y + 2 * CM) * dpr; cv.style.width = s.x + 2 * CM + "px"; cv.style.height = s.y + 2 * CM + "px" }
 sizeCanvas(); map.on("resize", sizeCanvas);
-let zooming = false; map.on("zoomstart", () => { zooming = true; cv.style.opacity = 0 }); map.on("zoomend", () => { zooming = false; cv.style.opacity = 1 });
+// w trakcie animacji przybliżenia płótno skaluje się razem z mapą, przy szczypaniu jest rysowane na bieżąco
+map.on("zoomstart", () => zooming = true);
+map.on("zoomanim", e => { zanim = true; const k = map.getZoomScale(e.zoom, map.getZoom()), half = map.getSize().divideBy(2).add([CM, CM]); L.DomUtil.setTransform(cv, half.multiplyBy(-k).add(map.project(map.getCenter(), e.zoom)).subtract(map._getNewPixelOrigin(e.center, e.zoom)), k) });
+map.on("zoomend", () => { zooming = zanim = false; paint(performance.now()) });
+map.on("move", () => { if (zooming && !zanim) paint(performance.now()) });
 let lastFrame = 0;
 // światło okrążające granicę Polski: miętowe, bursztynowe albo koralowe, zależnie od stanu
 const RING = (() => { let best = []; const walk = x => { if (!Array.isArray(x)) return; if (Array.isArray(x[0]) && typeof x[0][0] === "number") { if (x.length > best.length) best = x } else x.forEach(walk) }; walk(G.PL || []); let s = 0; return best.map((p, i) => { if (i) s += km(best[i - 1], p); return [p[0], p[1], s] }) })();
@@ -155,10 +196,13 @@ function drawBorder(ts) {
 }
 function frame(ts) {
   requestAnimationFrame(frame);
-  if (zooming || ts - lastFrame < 33 || document.hidden) return; lastFrame = ts;
-  L.DomUtil.setPosition(cv, map.containerPointToLayerPoint([0, 0]));
+  if (zanim || ts - lastFrame < 32 || document.hidden) return; paint(ts)
+}
+function paint(ts) {
+  lastFrame = ts;
+  L.DomUtil.setPosition(cv, map.containerPointToLayerPoint([-CM, -CM]));
   fastPositions(ts);
-  const s = map.getSize(); cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, s.x, s.y);
+  const s = map.getSize(); cx.setTransform(dpr, 0, 0, dpr, CM * dpr, CM * dpr); cx.clearRect(-CM, -CM, s.x + 2 * CM, s.y + 2 * CM);
   const hist = mode === "hist", PP = P();
   camTick(ts);
   drawBorder(ts); drawAllTracks(); drawRoute(ts); if (mode === "live") drawMil(PP);
@@ -167,7 +211,7 @@ function frame(ts) {
     const pts = (t.trail || []).map(q => map.latLngToContainerPoint([q.lat, q.lon]));
     if (mode === "live") for (const c of crumbs.get(t.id) || []) if (c[0] > (t.trailT || 0)) pts.push(map.latLngToContainerPoint([c[1], c[2]]));
     const here = map.latLngToContainerPoint(t.pos); pts.push(here);
-    const ing = grouped.has(t.id);
+    const ing = grouped.has(t.id); if (isSel) drawReach(t, here, col);
     if (pts.length > 1) {   // ślad: ciemna podkładka, kolor gęstniejący ku obiektowi, płynące światło
       cx.lineCap = "round"; cx.lineJoin = "round"; const line = () => { cx.beginPath(); cx.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) cx.lineTo(pts[i].x, pts[i].y) };
       line(); cx.strokeStyle = "rgba(20,11,58,.55)"; cx.lineWidth = isSel ? 8 : 5; cx.globalAlpha = ing ? .4 : 1; cx.stroke();
@@ -179,10 +223,6 @@ function frame(ts) {
     if (t.hdg != null && !t.advisory && !ing) {
       const len = t.speed ? t.speed / (isSel ? 2 : 6) : 25, ahead = map.latLngToContainerPoint(move(t.pos, t.hdg, len));
       cx.setLineDash([5, 7]); cx.lineDashOffset = reduce ? 0 : -ts / 60; cx.beginPath(); cx.moveTo(here.x, here.y); cx.lineTo(ahead.x, ahead.y); cx.strokeStyle = col; cx.globalAlpha = isSel ? 1 : .8; cx.lineWidth = isSel ? 2.6 : 1.8; cx.stroke(); cx.setLineDash([]); cx.lineDashOffset = 0; cx.globalAlpha = 1;
-      if (isSel && t.speed) for (let m = 5; m <= 30; m += 5) {
-        const q = map.latLngToContainerPoint(move(t.pos, t.hdg, t.speed * m / 60)); cx.beginPath(); cx.arc(q.x, q.y, m % 10 ? 2.5 : 3.5, 0, 7); cx.fillStyle = col; cx.fill();
-        if (m % 10 === 0) { cx.fillStyle = "#fff"; cx.font = "600 11.5px 'Onest',sans-serif"; cx.fillText(`+${m} min`, q.x + 7, q.y + 3) }
-      }
     }
   }
 }
@@ -537,10 +577,40 @@ $("flt-x").onclick = () => setFilter(flt);
 const syncSort = () => { for (const b of $("sort").children) b.setAttribute("aria-pressed", b.dataset.s === sortBy) }; syncSort();
 $("sort").onclick = e => { const b = e.target.closest("button"); if (!b) return; sortBy = b.dataset.s; store.set("sort", sortBy); syncSort(); renderList() };
 
+/* ---------- podmiana tylko tego, co się zmieniło: lista nie miga i nie skacze przy przewijaniu ---------- */
+const noEta = s => s.replace(/(data-eta="\d+"[^>]*>)[^<]*/g, "$1");
+function setHTML(el, html) { const k = noEta(html); if (el._k === k) return false; el._k = k; el.innerHTML = html; return true }
+function patchRows(el, rows, empty) {   // rows: [[klucz, html jednego elementu]]
+  const M = el._m || (el._m = new Map()); if (!rows.length) { M.clear(); setHTML(el, empty); return }
+  if (!M.size) { el.textContent = ""; } el._k = null; const seen = new Set(); let at = el.firstChild;
+  for (const [k, html] of rows) {
+    seen.add(k); const h = noEta(html); let x = M.get(k);
+    if (!x || x.h !== h) { const t = document.createElement("template"); t.innerHTML = html.trim(); const n = t.content.firstElementChild; if (x) { x.n.className = n.className; x.n.style.cssText = n.style.cssText; x.n.innerHTML = n.innerHTML; x.h = h } else M.set(k, x = { n, h }) }
+    if (x.n === at) at = at.nextSibling; else el.insertBefore(x.n, at)
+  }
+  for (const [k, x] of M) if (!seen.has(k)) { x.n.remove(); M.delete(k) }
+}
+
+/* ---------- dokąd może dolecieć: wycinek ±25° od kursu ---------- */
+const reachMin = o => o.speed > 400 ? [5, 10, 20] : [15, 30, 60];
+const canReach = o => !o.areaOnly && !o.advisory && o.hdg != null && o.speed >= 50;
+function reachCities(o) {
+  const mx = reachMin(o)[2]; return [...CITIES, ...FOREIGN].filter(c => c[0] !== "Krym").map(c => { const t = [c[1], c[2]], d = km(o.pos, t); return { n: c[0], m: d / o.speed * 60, a: Math.abs(((bearingOf(o.pos, t) - o.hdg) % 360 + 540) % 360 - 180) } }).filter(x => x.a <= 25 && x.m <= mx && x.m >= 1).sort((a, b) => a.m - b.m).slice(0, 5)
+}
+function drawReach(o, here, col) {
+  if (!canReach(o)) return; const T = reachMin(o);
+  T.slice().reverse().forEach((m, i) => {
+    const d = o.speed * m / 60, P = []; for (let a = -25; a <= 25; a += 5) P.push(map.latLngToContainerPoint(move(o.pos, o.hdg + a, d)));
+    cx.beginPath(); cx.moveTo(here.x, here.y); for (const p of P) cx.lineTo(p.x, p.y); cx.closePath(); cx.fillStyle = col; cx.globalAlpha = .13; cx.fill();
+    cx.beginPath(); P.forEach((p, k) => k ? cx.lineTo(p.x, p.y) : cx.moveTo(p.x, p.y)); cx.strokeStyle = "#fff"; cx.globalAlpha = .75; cx.lineWidth = 1.5; cx.stroke(); cx.globalAlpha = 1;
+    const e = P[P.length - 1], w = `${m} min`; cx.font = "700 12px 'Onest',sans-serif"; const tw = cx.measureText(w).width; cx.fillStyle = "#1b1147"; cx.beginPath(); cx.roundRect ? cx.roundRect(e.x - tw / 2 - 7, e.y - 10, tw + 14, 20, 10) : cx.rect(e.x - tw / 2 - 7, e.y - 10, tw + 14, 20); cx.fill(); cx.fillStyle = "#fff"; cx.fillText(w, e.x - tw / 2, e.y + 4)
+  })
+}
+
 /* ---------- karty najbliższych obiektów nad dolnym menu (telefon) ---------- */
 function renderMini() {
   const L = view.filter(o => !o.areaOnly && !o.advisory && o.status !== "stale" && shown(o)).slice(0, 8);
-  $("mini").innerHTML = L.map(o => { const e = etaMain(o); return `<button data-id="${esc(o.id)}" class="${isHot(o) ? "hot" : ""}" style="${CS(TM(o.type))}">${icon(o.type, o.hdg)}<b>${o.inPL ? "nad Polską" : Math.round(o.dist) + " km"}</b><span>${e ? `dolot za <i data-eta="${e.t}">${fmtEta(e.t)}</i>` : esc(place(o)).split(",")[0]}</span></button>` }).join("") || `<p>${live.haveData || mode === "hist" ? "Brak obiektów w powietrzu." : "Czekam na dane…"}</p>`
+  patchRows($("mini"), L.map(o => { const e = etaMain(o); return [o.id, `<button data-id="${esc(o.id)}" class="${isHot(o) ? "hot" : ""}" style="${CS(TM(o.type))}">${icon(o.type, o.hdg)}<b>${o.inPL ? "nad Polską" : Math.round(o.dist) + " km"}</b><span>${e ? `dolot za <i data-eta="${e.t}">${fmtEta(e.t)}</i>` : esc(place(o)).split(",")[0]}</span></button>`] }), `<p>${live.haveData || mode === "hist" ? "Brak obiektów w powietrzu." : "Czekam na dane…"}</p>`)
 }
 $("mini").onclick = e => { const b = e.target.closest("button"); if (b) select(b.dataset.id) };
 
@@ -597,7 +667,7 @@ function layoutMap() {
   // 3. nazwy miast i państw ustępują obiektom i sobie nawzajem
   for (const b of baseLabels) {
     const el = b.mk.getElement()?.firstElementChild; if (!el) continue; const p = map.latLngToContainerPoint(b.mk.getLatLng());
-    const q = [p.x - 4, p.y - 8, p.x + b.t.length * (b.big ? 14 : 7.2) + 10, p.y + (b.big ? 22 : 11)], ok = !(low && b.minor) && !hit(q); el.classList.toggle("hid", !ok); if (ok) rects.push(q)
+    const q = [p.x - 4, p.y - 8, p.x + b.t.length * (b.big ? 14 : 7.2) + 10, p.y + (b.big ? 22 : 11)], ok = !(z < 6.75 && b.minor) && !hit(q); el.classList.toggle("hid", !ok); if (ok) rects.push(q)
   }
   // 4. ile obiektów jest poza widokiem i w którą stronę
   const F = freeRect(), out = items.filter(m => m.x < F.x0 || m.x > F.x1 || m.y < F.y0 || m.y > F.y1), off = $("offs"); off.hidden = !out.length || !!cam.id;
@@ -610,7 +680,7 @@ function fitIds(ids, extra) {
 }
 function openGroup(ids) { if (selected) select(null); if (mobile()) setSheet("peek"); fitIds(ids) }
 $("offs").onclick = () => fitIds(view.filter(o => !o.areaOnly && shown(o)).map(o => o.id), G.PL && !mobile() ? [[49, 14.2], [54.8, 24.1]] : []);
-map.on("zoomend moveend resize", () => setTimeout(layoutMap, 0)); setInterval(() => { if (!document.hidden) layoutMap() }, 1000);
+map.on("zoomend moveend resize", () => setTimeout(layoutMap, 0)); setInterval(() => { if (!document.hidden && !busy()) layoutMap() }, 1000);
 
 function renderMarkers() {
   const seen = new Set(); areaLayer.clearLayers();
@@ -643,7 +713,7 @@ function select(id, silent) {
   route = null; if (id) { const o = view.find(x => x.id === id); if (o && !o.areaOnly) { loadHistory(); route = { id, type: o.type, pts: routeFor(id) } } }
   if (!silent) {
     const o = view.find(x => x.id === id);
-    if (o) { userMoved = true; if (o.areaOnly) { const ob = OBL_BY_NAME.get(o.region); if (ob) map.flyToBounds(L.polygon(ob.g).getBounds(), { duration: .8 }) } else { const z = Math.max(map.getZoom(), 7.25); const c = mobile() ? map.unproject(map.project(o.pos, z).add([0, map.getSize().y * .24]), z) : o.pos; map.flyTo(c, z, { duration: .8 }) } }
+    if (o) { userMoved = true; if (o.areaOnly) { const ob = OBL_BY_NAME.get(o.region); if (ob) map.flyToBounds(L.polygon(ob.g).getBounds(), { duration: .8 }) } else { const s = map.getSize(), rc = canReach(o), z = mobile() && rc ? 6.25 : Math.max(map.getZoom(), 7.25), f = rc ? move(o.pos, o.hdg, o.speed * reachMin(o)[2] / 60 * .4) : o.pos, c = mobile() ? map.unproject(map.project(f, z).add([0, s.y / 2 - (cssPx("--hud-b") + s.y * .53) / 2]), z) : map.unproject(map.project(o.pos, z).add([cssPx("--panel") / 2, 0]), z); map.flyTo(c, z, { duration: .8 }) } }
     if (mobile() && id) { setSheet("half"); $("side-scroll").scrollTo({ top: 0, behavior: "smooth" }) }
     renderMarkers(); renderList();
   }
@@ -689,13 +759,13 @@ function renderList() {
   if (!live.haveData && mode !== "hist") return;
   const rows = pts.slice(0, 25).map(o => {
     const m = TM(o.type), hot = !o.advisory && (o.inPL || o.dist < thr || o.toPL);
-    return `<button class="it${hot ? " hot" : ""}${selected === o.id ? " sel" : ""}" data-id="${esc(o.id)}" style="${CS(m)}"><span class="ic">${icon(o.type, o.hdg)}</span>
+    return [o.id, `<button class="it${hot ? " hot" : ""}${selected === o.id ? " sel" : ""}" data-id="${esc(o.id)}" style="${CS(m)}"><span class="ic">${icon(o.type, o.hdg)}</span>
       <span class="t">${m.n}${o.count > 1 ? " ×" + o.count : ""}${o.inPL ? '<span class="tag pl">nad RP</span>' : o.toPL ? '<span class="tag pl">kurs na RP</span>' : ""}${o.advisory ? '<span class="tag adv">obserwacja</span>' : ""}</span>
       <span class="d">${o.inPL ? "0" : Math.round(o.dist)} km${etaMain(o) ? `<small class="eta-l${etaMain(o).k === "me" ? " me" : ""}" title="${etaMain(o).k === "me" ? "Szacowany czas dolotu do Ciebie" : "Szacowany czas do granicy RP"}"><b data-eta="${etaMain(o).t}">${fmtEta(etaMain(o).t)}</b></small>` : ""}</span>
-      <span class="s" title="${esc((o.state || {}).n || "")}"><i class="sd" style="--sc:${(o.state || {}).c || "#7b8aa3"}"></i>${esc(place(o))}${o.updatedAt ? ", " + fmtAgo(o.updatedAt) : ""}</span></button>`
+      <span class="s" title="${esc((o.state || {}).n || "")}"><i class="sd" style="--sc:${(o.state || {}).c || "#7b8aa3"}"></i>${esc(place(o))}${o.updatedAt ? ", " + fmtAgo(o.updatedAt) : ""}</span></button>`]
   });
-  for (const o of area.slice(0, 8)) { const m = TM(o.type); rows.push(`<button class="it" data-id="${esc(o.id)}" style="${CS(m)}"><span class="ic">${icon(o.type)}</span><span class="t">${m.n}${o.count > 1 ? " ×" + o.count : ""}<span class="tag area">tylko obwód</span></span><span class="d">—</span><span class="s">${esc(plRegion(o.region))}${o.updatedAt ? " · " + fmtAgo(o.updatedAt) : ""}</span></button>`) }
-  $("list").innerHTML = rows.join("") || `<span class="empty">${flt ? "Nie ma teraz obiektów tego typu." : "Brak aktywnych zagrożeń w powietrzu."}</span>`;
+  for (const o of area.slice(0, 8)) { const m = TM(o.type); rows.push([o.id, `<button class="it" data-id="${esc(o.id)}" style="${CS(m)}"><span class="ic">${icon(o.type)}</span><span class="t">${m.n}${o.count > 1 ? " ×" + o.count : ""}<span class="tag area">tylko obwód</span></span><span class="d">—</span><span class="s">${esc(plRegion(o.region))}${o.updatedAt ? " · " + fmtAgo(o.updatedAt) : ""}</span></button>`]) }
+  patchRows($("list"), rows, `<span class="empty">${flt ? "Nie ma teraz obiektów tego typu." : "Brak aktywnych zagrożeń w powietrzu."}</span>`);
 }
 $("list").addEventListener("click", e => { const b = e.target.closest(".it"); if (b) select(b.dataset.id) });
 function compass(h, c) {
@@ -707,7 +777,7 @@ function renderDetail() {
   const m = TM(o.type), conf = { low: 33, medium: 66, high: 100 }[o.confidenceLevel || o.displayConfidence] ?? null;
   const E = o.eta || {}, etaBox = (E.pl || E.me) ? `<div class="etabox">${E.pl ? `<div><span>Do granicy RP</span><b data-eta="${E.pl}">${fmtEta(E.pl)}</b></div>` : ""}${E.me ? `<div class="me"><span>Do Twojej lokalizacji</span><b data-eta="${E.me}">${fmtEta(E.me)}</b></div>` : ""}<p>Szacunek z aktualnego kursu i prędkości (${Math.round(o.speed)} km/h). Obiekty zmieniają kurs, traktuj to orientacyjnie.</p></div>` : "";
   const el = $("detail"); el.style.setProperty("--c", m.c); el.style.setProperty("--ic", INK(m));
-  el.innerHTML = `<div class="dhead"><div class="big">${icon(o.type, o.hdg)}</div><div><h3>${m.n}${o.count > 1 ? " ×" + o.count : ""}</h3><p>${esc(place(o)) || "—"}</p></div><button class="x" id="d-close" aria-label="Zamknij szczegóły">×</button></div>
+  if (!setHTML(el, `<div class="dhead"><div class="big">${icon(o.type, o.hdg)}</div><div><h3>${m.n}${o.count > 1 ? " ×" + o.count : ""}</h3><p>${esc(place(o)) || "—"}</p></div><button class="x" id="d-close" aria-label="Zamknij szczegóły">×</button></div>
     ${o.inPL ? `<div class="chips"><span class="chip">Nad Polską, okolice m. ${esc(nearestPLCity(o.pos))}</span></div>` : o.toPL ? `<div class="chips"><span class="chip">Kurs w stronę Polski</span></div>` : ""}${etaBox}
     <div class="row" style="flex-wrap:nowrap;gap:12px">${compass(o.hdg, m.c)}<div class="kv" style="flex:1">
       <div><span>Do granicy</span><b>${o.areaOnly ? "—" : o.inPL ? "0 km" : Math.round(o.dist) + " km"}</b></div>
@@ -720,10 +790,11 @@ function renderDetail() {
     ${o.state ? `<div class="chips"><span class="chip" style="border-color:${o.state.c};background:color-mix(in srgb,${o.state.c} 16%,transparent);color:var(--fg)">Stan: ${o.state.n}</span></div>` : ""}
     ${o.chain && o.chain.killed ? `<p class="note">Kanał ${esc(o.chain.killed.ch)} (${hm(o.chain.killed.t)}): „${esc(String(o.chain.killed.text).slice(0, 160))}”</p>` : ""}
     ${conf != null ? `<div style="display:grid;gap:4px"><span class="note">Pewność danych: ${{ 33: "niska", 66: "średnia", 100: "wysoka" }[conf]}</span><div class="conf"><i style="width:${conf}%"></i></div></div>` : ""}
+    ${canReach(o) ? (L => `<div class="reach"><b>Gdzie może dolecieć w ${reachMin(o)[2]} min</b>${L.length ? `<ul>${L.map(x => `<li>${x.n}<span>ok. ${Math.max(1, Math.round(x.m))} min</span></li>`).join("")}</ul>` : "<p>Na tym kursie nie ma większych miast.</p>"}<p>Liczone z obecnej prędkości i kursu. Obiekt może skręcić.</p></div>`)(reachCities(o)) : ""}
     <p class="note">${esc(plExplain(o))}</p>
     ${o.areaOnly ? '<p class="note">Źródła podały tylko obwód, bez miejscowości. Dlatego obiekt nie ma punktu na mapie.</p>' : ""}
     ${route && route.pts.length > 1 ? `<div class="row"><button class="btn" id="d-replay" ${replay ? "disabled" : ""}>${replay ? "Odtwarzanie lotu…" : "▶ Odtwórz cały lot"}</button><span class="note">${route.pts.length} punktów, od ${hm(route.pts[0][0])}</span></div>` : '<p class="note">Trasa pojawi się, gdy zbierze się więcej pozycji.</p>'}
-    <p class="src">${mode === "hist" ? "Stan z godz. " + hm(histTime) : o.updatedAt ? "Aktualizacja: " + fmtAgo(o.updatedAt) : ""}</p>`;
+    <p class="src">${mode === "hist" ? "Stan z godz. " + hm(histTime) : o.updatedAt ? "Aktualizacja: " + fmtAgo(o.updatedAt) : ""}</p>`)) return;
   $("d-close").onclick = () => select(null); if ($("d-cam")) $("d-cam").onclick = () => camStart(o.id);
   const rb = $("d-replay"); if (rb) rb.onclick = startReplay;
 }
@@ -765,6 +836,9 @@ function renderAlerts(n) {
         .bindTooltip(`<b>${esc(a.kind === "r" ? plRaion(a.name) : plRegion(a.name))}</b>${a.kind === "r" && (a.oblast || (RAION.get(a.key) || {}).o) ? "<br>" + esc(plRegion(a.oblast || RAION.get(a.key).o)) : ""}<br>Alarm lotniczy${a.since ? " od " + hm(a.since) : a.kind === "o" ? " w całym obwodzie" : ""}`, { className: "tip", sticky: true }).addTo(alertLayer)
     }
   }
+  const by = new Map(); for (const i of n.items) { const o = i.kind === "o" ? i.name : i.oblast || (RAION.get(i.key) || {}).o, t = i.since ? +new Date(i.since) : 0; if (!o || !t) continue; const x = by.get(o) || { o, t, n: 0, all: false }; x.t = Math.min(x.t, t); x.n++; if (i.kind === "o") x.all = true; by.set(o, x) }
+  const now0 = mode === "hist" ? histTime : Date.now(), old = [...by.values()].filter(x => now0 - x.t > 7 * 864e5), LA = [...by.values()].filter(x => !old.includes(x)).sort((p, q) => p.t - q.t).slice(0, 6), dur = ms => { const m = Math.max(0, Math.round(ms / 60000)), g = Math.floor(m / 60); return g >= 48 ? Math.floor(g / 24) + " dni" : g ? `${g} h ${m % 60} min` : m + " min" };
+  $("la-sec").classList.toggle("none", !LA.length); $("la-old").textContent = old.length ? `Alarm stały, bez odwołania: ${old.map(x => plRegion(x.o)).join(", ")}.` : ""; patchRows($("la"), LA.map(x => [x.o, `<button class="lar" data-o="${esc(x.o)}"><b>${esc(plRegion(x.o))}</b><b class="d">${dur(now0 - x.t)}</b><span>${x.all ? "cały obwód" : x.n === 1 ? "1 rejon" : x.n + (x.n < 5 ? " rejony" : " rejonów")}, od ${hm(x.t)}</span><i style="--w:${Math.max(4, Math.round(100 * (now0 - x.t) / Math.max(1, now0 - LA[0].t)))}%"></i></button>`]), "");
   setStat("s-obl", new Set(n.items.map(a => a.kind === "o" ? a.name : (a.oblast || (RAION.get(a.key) || {}).o || a.key))).size);
   $("n-al").textContent = n.border.length ? n.border.length + " aktywne" : "brak";
   $("al-list").innerHTML = n.border.length ? n.border.map(b => `<span class="chip">${esc(/ район$/.test(b) ? plRaion(b) : plRegion(b))}</span>`).join("") : '<span class="empty">Brak alarmów w obwodach graniczących z Polską (wołyński, lwowski, zakarpacki).</span>';
@@ -776,6 +850,7 @@ function renderAlerts(n) {
   curBorder = n.border; evalLevel();
 }
 let curBorder = [], prevBorder = null;
+$("la").onclick = e => { const b = e.target.closest("[data-o]"), g = b && OBL_BY_NAME.get(b.dataset.o); if (!g) return; userMoved = true; if (mobile()) setSheet("peek"); map.flyToBounds(L.polygon(g.g).getBounds(), { ...homePad(), maxZoom: 8, duration: .9 }) };
 const refreshAlerts = () => renderAlerts(mode === "hist" ? normCompact(histAlertsAt(histTime)) : normLiveAlerts(live.alerts));
 
 /* ---------- wiadomości ---------- */
@@ -894,8 +969,8 @@ function startWS() {
     ws.onmessage = e => {
       let env; try { env = JSON.parse(e.data) } catch (_) { return }
       if (env.type === "snapshot") { clearTimeout(to); applySnapshot(env.data && env.data.threats); if (env.data && env.data.alerts) { live.alerts = env.data.alerts; if (mode === "live") refreshAlerts() } if (!done) { done = true; wsRetry = 0; res(true) } }
-      else if (env.type === "upsert" && env.data && env.data.id) { live.threats.set(env.data.id, env.data); recordObs(env.data); if (mode === "live") recompute() }
-      else if (env.type === "remove" && env.data) { live.threats.delete(env.data.id); if (mode === "live") recompute() }
+      else if (env.type === "upsert" && env.data && env.data.id) { live.threats.set(env.data.id, env.data); recordObs(env.data); later() }
+      else if (env.type === "remove" && env.data) { live.threats.delete(env.data.id); later() }
       else if (env.type === "alerts" && env.data) { live.alerts = env.data; if (mode === "live") refreshAlerts() }
       stamp("NEPTUN, WebSocket na żywo")
     };
@@ -1240,12 +1315,21 @@ matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => { i
 /* ---------- porównanie nocy (20:00–7:00, z zapisu godzinowego na serwerze) ---------- */
 let nights = [], nightSel = null, nightsT = 0;
 const NH = [20, 21, 22, 23, 0, 1, 2, 3, 4, 5, 6];
+/* ---------- o której zwykle latają: średnia z 30 dni, dzień tygodnia × godzina ---------- */
+function renderHours(days, today, wh) {
+  const S = Array.from({ length: 7 }, () => Array(24).fill(0)), N = Array.from({ length: 7 }, () => Array(24).fill(0));
+  for (const d of days) { const w = (new Date(d.day + "T12:00Z").getUTCDay() + 6) % 7; d.hours.forEach((v, h) => { if (d.day === today && h >= wh || v == null) return; S[w][h] += v; N[w][h]++ }) }
+  const A = S.map((r, w) => r.map((v, h) => N[w][h] ? v / N[w][h] : null)), H = Array.from({ length: 24 }, (_, h) => { let s = 0, n = 0; for (let w = 0; w < 7; w++) { s += S[w][h]; n += N[w][h] } return n ? s / n : 0 });
+  const mx = Math.max(1, ...A.flat()), mn = Math.min(...A.flat().filter(v => v != null)), top = H.indexOf(Math.max(...H)), low = H.indexOf(Math.min(...H)), D = ["pn", "wt", "śr", "cz", "pt", "so", "nd"], DL = ["poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"];
+  $("hr").innerHTML = `<p class="ngh">Najwięcej obiektów jest zwykle około ${top}:00, najmniej około ${low}:00.</p><div class="hrg" role="img" aria-label="Średnia liczba obiektów według dnia tygodnia i godziny">${A.map((r, w) => `<span>${D[w]}</span>${r.map((v, h) => `<i style="--v:${v == null ? 0 : Math.round(6 + 94 * (v - mn) / Math.max(1, mx - mn))}%" title="${DL[w]}, ${h}:00: ${v == null ? "brak danych" : "średnio " + Math.round(v)}"></i>`).join("")}`).join("")}<span></span>${[0, 6, 12, 18].map(h => `<em style="grid-column:${h + 2}/span 6">${h}:00</em>`).join("")}</div><p class="lgh"><span>średnio ${Math.round(mn)}</span><i></i><span>${Math.round(mx)} naraz</span></p>`
+}
 async function loadNights() {
   if (!WORKER || Date.now() - nightsT < 10 * 60000) return;
   try {
     const days = (await fetchJSON(WORKER + "/api/stats?days=30", 30000)).days, by = new Map(days.map(d => [d.day, d])), now = new Date();
     const wh = +now.toLocaleString("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: "Europe/Warsaw" }), today = now.toLocaleDateString("sv-SE", { timeZone: "Europe/Warsaw" });
     const hourOf = t => +new Date(t).toLocaleString("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: "Europe/Warsaw" });
+    renderHours(days, today, wh);
     nights = [];
     for (const d of days) {
       const pv = new Date(Date.parse(d.day + "T12:00Z") - 864e5).toISOString().slice(0, 10), p = by.get(pv); if (!p) continue;
@@ -1328,13 +1412,13 @@ map.createPane("heat"); map.getPane("heat").style.zIndex = 420; map.getPane("hea
 const hcv = document.createElement("canvas"); map.getPane("heat").appendChild(hcv); const hcx = hcv.getContext("2d");
 hcv.style.filter = "blur(5px)"; hcv.style.opacity = ".9";
 function drawHeat() {
-  const sz = map.getSize(), d = Math.min(2, devicePixelRatio || 1); hcv.width = sz.x * d; hcv.height = sz.y * d; hcv.style.width = sz.x + "px"; hcv.style.height = sz.y + "px";
-  L.DomUtil.setPosition(hcv, map.containerPointToLayerPoint([0, 0])); hcx.setTransform(d, 0, 0, d, 0, 0); hcx.clearRect(0, 0, sz.x, sz.y);
+  const sz = map.getSize(), d = Math.min(2, devicePixelRatio || 1); const q = heatOn ? 200 : 0; hcv.width = (sz.x + 2 * q) * d; hcv.height = (sz.y + 2 * q) * d; hcv.style.width = sz.x + 2 * q + "px"; hcv.style.height = sz.y + 2 * q + "px";
+  L.DomUtil.setPosition(hcv, map.containerPointToLayerPoint([-q, -q])); hcx.setTransform(d, 0, 0, d, q * d, q * d); hcx.clearRect(-q, -q, sz.x + 2 * q, sz.y + 2 * q);
   if (!heatOn || !stats || !stats.heat || !stats.heat.length) return;
   const c = stats.cell || .25, max = Math.log(1 + stats.heat[0][2]);
   for (const [a, b, v] of stats.heat) {
     const p1 = map.latLngToContainerPoint([(a + 1) * c, b * c]), p2 = map.latLngToContainerPoint([a * c, (b + 1) * c]);
-    if (p2.x < -20 || p1.x > sz.x + 20 || p2.y < -20 || p1.y > sz.y + 20) continue;
+    if (p2.x < -q || p1.x > sz.x + q || p2.y < -q || p1.y > sz.y + q) continue;
     const f = Math.log(1 + v) / max;
     hcx.fillStyle = `rgba(${255},${Math.round(210 - 170 * f)},${Math.round(60 - 20 * f)},${.12 + .55 * f})`;
     hcx.fillRect(p1.x, p1.y, p2.x - p1.x + .5, p2.y - p1.y + .5)
@@ -1398,15 +1482,32 @@ async function pollMil() { if (!WORKER) { $("mil").innerHTML = '<span class="emp
 /* ---------- moja lokalizacja: odległość najbliższego obiektu ode mnie ---------- */
 let me = store.get("me", null), meRadius = +store.get("meRadius", 150); const meLayer = L.layerGroup().addTo(map);
 let places = store.get("places", []), pick = false; const plcLayer = L.layerGroup().addTo(map);
+/* ---------- co leci wokół: tarcza z kierunkami od wybranego miejsca ---------- */
+let skyAt = store.get("skyAt", "");
+const DIR_PL = ["północ", "północny wschód", "wschód", "południowy wschód", "południe", "południowy zachód", "zachód", "północny zachód"];
+function renderSky() {
+  const S = [...(me ? [{ id: "me", n: "Ja", lat: me.lat, lon: me.lon }] : []), ...places]; if (!S.length) S.push({ id: "waw", n: "Warszawa", lat: 52.23, lon: 21.01 });
+  const C = S.find(s => s.id === skyAt) || S[0], c0 = [C.lat, C.lon], MX = 1200, rr = d => 128 * Math.sqrt(Math.min(1, d / MX));
+  setHTML($("sky-src"), S.length > 1 ? S.map(s => `<button data-s="${esc(s.id)}" aria-pressed="${s === C}">${esc(s.n)}</button>`).join("") : ""); $("sky-src").hidden = S.length < 2; $("sky-n").textContent = S.length < 2 ? "od: " + C.n : "";
+  const A = view.filter(o => !o.areaOnly && !o.advisory && o.pos).map(o => ({ o, d: km(c0, o.pos), b: bearingOf(c0, o.pos) })).sort((x, y) => y.d - x.d), n = A[A.length - 1];
+  const pt = (b, r) => [150 + Math.sin(b * R) * r, 150 - Math.cos(b * R) * r].map(v => +v.toFixed(1));
+  const ring = [100, 300, 600, 1200].map(d => `<circle class="rg" cx="150" cy="150" r="${rr(d).toFixed(1)}"/><text class="rt" x="150" y="${(150 + rr(d) - 4).toFixed(1)}">${d}</text>`).join("");
+  const side = ["N", "E", "S", "W"].map((t, i) => { const p = pt(i * 90, 141); return `<text class="rd" x="${p[0]}" y="${p[1] + 5}">${t}</text>` }).join("");
+  const wed = n ? (() => { const a = pt(n.b - 14, 128), b = pt(n.b + 14, 128); return `<path class="wd" d="M150 150L${a}A128 128 0 0 1 ${b}z"/>` })() : "";
+  setHTML($("sky"), `<svg viewBox="0 0 300 300" role="img" aria-label="Kierunki obiektów od miejsca ${esc(C.n)}">${ring}${wed}${side}${A.map(x => { const p = pt(x.b, rr(x.d)), m = TM(x.o.type); return `<circle class="ob" data-id="${esc(x.o.id)}" cx="${p[0]}" cy="${p[1]}" r="${x === n ? 8 : 6}" fill="${m.c}"><title>${m.n}, ${Math.round(x.d)} km</title></circle>` }).join("")}<circle class="ct" cx="150" cy="150" r="5"/></svg><p class="skyt">${n ? `Najbliżej: <b>${TM(n.o.type).n.toLowerCase()}, ${Math.round(n.d)} km</b>. Kierunek: ${DIR_PL[Math.round(n.b / 45) % 8]}.` : live.haveData ? "Brak obiektów w powietrzu." : "Czekam na dane."}</p>`)
+}
+$("sky-src").onclick = e => { const b = e.target.closest("[data-s]"); if (b) { skyAt = b.dataset.s; store.set("skyAt", skyAt); renderSky() } };
+$("sky").onclick = e => { const b = e.target.closest("[data-id]"); if (b) select(b.dataset.id) };
 function renderPlaces() {
+  if (curTab === "miejsca") renderSky();
   plcLayer.clearLayers(); const act = view.filter(o => !o.areaOnly && !o.advisory && o.status !== "stale" && o.pos), ready = live.haveData || mode === "hist";
   $("plc-n0").textContent = places.length ? places.length + " z 8" : "";
-  $("plc").innerHTML = places.map(p => {
+  setHTML($("plc"), places.map(p => {
     const t = [p.lat, p.lon], near = act.map(o => ({ o, d: km(t, o.pos) })).sort((a, b) => a.d - b.d)[0], inc = act.map(o => ({ o, t: etaTo(o, t) })).filter(x => x.t).sort((a, b) => a.t - b.t)[0], hot = near && near.d < meRadius;
     L.marker(t, { keyboard: false, interactive: false, icon: L.divIcon({ className: "", html: `<div class="plm${hot ? " hot" : ""}"><i></i>${esc(p.n)}</div>`, iconSize: null, iconAnchor: [6, 6] }) }).addTo(plcLayer);
     if (hot && mode === "live") { const c = near.d < meRadius / 2 ? 2 : 1; addEvent(c, `${p.n}: ${TM(near.o.type).n.toLowerCase()} ${Math.round(near.d)} km stąd`, place(near.o) + ".", `plc:${p.id}:${near.o.id}:${c}`, near.o.pos, svgOf(near.o.type)) }
     return `<div class="plr${hot ? " hot" : ""}"><button data-go="${p.id}"><b>${esc(p.n)}</b><b class="d">${near ? Math.round(near.d) + " km" : ready ? "czysto" : "—"}</b><span>${near ? `Najbliżej: ${TM(near.o.type).n.toLowerCase()}, ${esc(place(near.o))}.` : ready ? "Brak obiektów w powietrzu." : "Czekam na dane."}</span>${inc ? `<span class="inc">Leci w tę stronę: ${TM(inc.o.type).n.toLowerCase()}, dolot za <b data-eta="${inc.t}">${fmtEta(inc.t)}</b></span>` : near ? "<span>Nic nie leci w tę stronę.</span>" : ""}</button><button class="del" data-del="${p.id}" aria-label="Usuń ${esc(p.n)}">✕</button></div>`
-  }).join("") || '<span class="empty">Dodaj dom, pracę albo miejsce bliskich. Zobaczysz, jak daleko jest najbliższy obiekt i czy coś leci w tę stronę.</span>'
+  }).join("") || '<span class="empty">Dodaj dom, pracę albo miejsce bliskich. Zobaczysz, jak daleko jest najbliższy obiekt i czy coś leci w tę stronę.</span>')
 }
 function addPlace(lat, lon) {
   if (places.length >= 8) { $("plc-st").textContent = "Możesz zapisać 8 miejsc. Usuń któreś, żeby dodać nowe."; return }
@@ -1699,7 +1800,7 @@ function playSignal(kind, btn) {
 for (const b of document.querySelectorAll("[data-sig]")) b.onclick = () => playSignal(b.dataset.sig, b);
 
 /* ---------- warstwy mapy: noc i dzień, opady, pierścienie, linijka ---------- */
-map.createPane("night"); map.getPane("night").style.zIndex = 405; map.getPane("night").style.pointerEvents = "none";
+const nightR = L.canvas({ pane: "night", padding: PADV }); map.createPane("night"); map.getPane("night").style.zIndex = 405; map.getPane("night").style.pointerEvents = "none";
 map.createPane("rain"); map.getPane("rain").style.zIndex = 404; map.getPane("rain").style.pointerEvents = "none";
 let LY = { night: true, rain: false, alarms: true, news: true, places: true, rings: false, ...store.get("layers", {}) };
 const nightLayer = L.layerGroup(), ringLayer = L.layerGroup();
@@ -1716,7 +1817,7 @@ function nightPolygon(t = new Date()) {
 function drawNight() {
   nightLayer.clearLayers(); if (!LY.night) return;
   const poly = nightPolygon(), dark = true;
-  for (const [w, o] of [[0, dark ? .32 : .16], [1, 0]]) if (!w) L.polygon(poly, { pane: "night", stroke: false, fillColor: dark ? "#000814" : "#1b2a4a", fillOpacity: o, interactive: false }).addTo(nightLayer);
+  for (const [w, o] of [[0, dark ? .32 : .16], [1, 0]]) if (!w) L.polygon(poly, { pane: "night", renderer: nightR, stroke: false, fillColor: dark ? "#000814" : "#1b2a4a", fillOpacity: o, interactive: false }).addTo(nightLayer);
   L.polyline(poly.slice(0, -2), { pane: "night", color: "#ffb020", weight: 1, opacity: .45, dashArray: "2 6", interactive: false }).addTo(nightLayer);
 }
 // opady z RainViewer (ostatni obraz radarowy, odświeżany co 10 min)
@@ -1831,7 +1932,7 @@ connect();
 pollAlerts(); pollMsgs();
 setInterval(() => { if (!document.hidden) pollAlerts() }, 30000);
 setInterval(() => { if (!document.hidden) pollMsgs() }, 20000);
-setInterval(() => { if (live.haveData && mode === "live" && !document.hidden) recompute() }, 2000);
-renderMe(); setInterval(() => { if (!document.hidden) renderMe() }, 5000);
+setInterval(() => { if (!document.hidden) later() }, 2000); $("side-scroll").addEventListener("scroll", hold, { passive: true }); $("mini").addEventListener("scroll", hold, { passive: true });
+renderMe(); setInterval(() => { if (!document.hidden && !busy()) renderMe() }, 5000);
 setInterval(() => { if (!document.hidden && (live.haveData || hist.snaps.length)) { try { buildChains(); renderLost() } catch (e) { } } }, 10000);
 refreshAlerts(); setLabel(); loadHistory(); drawTrack();

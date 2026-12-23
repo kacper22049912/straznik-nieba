@@ -50,3 +50,5 @@ Lokalnie: `npm install`, potem `npm run dev`.
 To nie jest oficjalny system ostrzegania. Pozycje są przybliżone i mogą być opóźnione. W Polsce kieruj się komunikatami RCB (Alert RCB) i Dowództwa Operacyjnego RSZ.
 
 Dane: [Карта повітряних тривог — NEPTUN](https://neptun.in.ua/)
+
+Granice województw: GUGiK (PRG) przez [ppatrzyk/polska-geojson](https://github.com/ppatrzyk/polska-geojson). Rzeki i jeziora: [Natural Earth](https://www.naturalearthdata.com/).

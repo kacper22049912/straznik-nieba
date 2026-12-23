@@ -785,6 +785,10 @@ h2 .badge{background:var(--red);color:#fff;border-radius:999px;padding:2px 7px;f
         <h2>Porównanie nocy <span class="n" id="ng-n">—</span></h2>
         <div id="ng"><span class="empty">Wczytywanie…</span></div>
       </div>
+      <div class="sec" data-tab="hist" id="hr-sec">
+        <h2>O której latają <span class="n">30 dni</span></h2>
+        <div id="hr"><span class="empty">Wczytywanie…</span></div>
+      </div>
       <div class="sec" data-tab="hist" id="st-sec">
         <h2>Statystyki <span class="n" id="st-n">—</span></h2>
         <div class="row"><div class="seg" id="st-range"><button data-d="7" aria-pressed="true">7 dni</button><button data-d="14">14 dni</button><button data-d="30">30 dni</button></div></div>
@@ -817,6 +821,11 @@ h2 .badge{background:var(--red);color:#fff;border-radius:999px;padding:2px 7px;f
         <h2>Alarmy przy granicy RP <span class="n" id="n-al">—</span></h2>
         <div class="chips" id="al-list"><span class="empty">Brak danych.</span></div>
       </div>
+      <div class="sec" data-tab="teraz" id="la-sec">
+        <h2>Najdłuższe alarmy w Ukrainie</h2>
+        <div class="list" id="la"></div>
+        <p class="note" id="la-old"></p>
+      </div>
       <div class="sec" data-tab="polska">
         <h2>Gdy zawyją syreny</h2>
         <div class="signals">
@@ -845,6 +854,11 @@ h2 .badge{background:var(--red);color:#fff;border-radius:999px;padding:2px 7px;f
           <button class="btn" type="button" id="plc-map">Wskaż na mapie</button>
         </form>
         <p class="note" id="plc-st" role="status"></p>
+      </div>
+      <div class="sec" data-tab="miejsca" id="sky-sec">
+        <h2>Co leci wokół <span class="n" id="sky-n"></span></h2>
+        <div class="seg" id="sky-src" hidden></div>
+        <div id="sky"></div>
       </div>
       <div class="sec" data-tab="miejsca" id="me-sec">
         <h2>Tu, gdzie jestem</h2>
@@ -936,6 +950,7 @@ h2 .badge{background:var(--red);color:#fff;border-radius:999px;padding:2px 7px;f
 <script src="config.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="geo.js"></script>
+<script src="mapx.js"></script>
 <script src="ua.js"></script>
 <script src="app.js"></script>
 </body>
