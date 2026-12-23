@@ -43,21 +43,22 @@ unknown:`<path class="il" d="M32 6 10 32l22 26z"/><path fill="currentColor" d="M
 };
 const svgOf = t => `<svg viewBox="0 0 64 64">${SVG[t] || SVG.unknown}</svg>`;
 const TYPES = {
-  uav: { n: "Dron uderzeniowy", s: "Shahed", c: "#ff4b4b" }, recon: { n: "Dron rozpoznawczy", s: "Zwiad", c: "#ff944d" },
-  missile: { n: "Pocisk manewrujący", s: "Pocisk", c: "#ffb01f" }, ballistic: { n: "Pocisk balistyczny", s: "Balistyczny", c: "#e667ff" },
-  kab: { n: "Bomba szybująca KAB", s: "KAB", c: "#f4d93a" }, mig31k: { n: "MiG-31K w powietrzu", s: "MiG-31K", c: "#9f8bff" },
-  unknown: { n: "Nieznany obiekt", s: "Obiekt", c: "#b4c6bb" }
+  uav: { n: "Dron uderzeniowy", s: "Shahed", c: "#f0323f" }, recon: { n: "Dron rozpoznawczy", s: "Zwiad", c: "#ff9ccb", i: 1 },
+  missile: { n: "Pocisk manewrujący", s: "Pocisk", c: "#ff9f1a", i: 1 }, ballistic: { n: "Pocisk balistyczny", s: "Balistyczny", c: "#c02bea" },
+  kab: { n: "Bomba szybująca KAB", s: "KAB", c: "#ffe14a", i: 1 }, mig31k: { n: "MiG-31K w powietrzu", s: "MiG-31K", c: "#8fe3ff", i: 1 },
+  unknown: { n: "Nieznany obiekt", s: "Obiekt", c: "#cfd6e6", i: 1 }
 };
 const TM = t => TYPES[t] || TYPES.unknown;
+const INK = m => m.i ? "#1b1147" : "#fff", CS = m => `--c:${m.c};--ic:${INK(m)}`;   // tło znacznika i kolor sylwetki
 const themeSetting = () => document.documentElement.dataset.theme || "auto";
-const PAL = { land: "#2a1d66", ua: "#3a2a86", line: "#4a3b96", lineX: "#5a49ad", obl: "#4b3a9c", pl: "#6a4dff", plLine: "#ffffff", acc: "#6a4dff", rad: "190,175,255", hist: "255,194,61", sub: "#ddd5ff", labelBg: "rgba(27,17,71,.92)", flow: "#ffffff", meta: "#1b1147" };
+const PAL = { land: "#2a1d66", ua: "#3a2a86", line: "#43358c", lineX: "#8171d8", obl: "#4a3a9b", pl: "#6a4dff", plLine: "#ffffff", acc: "#6a4dff", rad: "190,175,255", hist: "255,194,61", sub: "#ddd5ff", labelBg: "rgba(27,17,71,.92)", flow: "#ffffff", meta: "#1b1147" };
 const P = () => PAL;
 const icon = (t, rot) => `<svg viewBox="0 0 64 64"${rot != null ? ` style="transform:rotate(${Math.round(rot)}deg)"` : ""}>${SVG[t] || SVG.unknown}</svg>`;
-$("legend-rows").innerHTML = Object.entries(TYPES).map(([k, m]) => `<div><span style="color:${m.c}">${icon(k)}</span>${m.n}</div>`).join("");
+$("legend-rows").innerHTML = Object.entries(TYPES).map(([k, m]) => `<div><span class="bdg" style="${CS(m)}">${icon(k)}</span>${m.n}</div>`).join("");
 setTimeout(() => { $("legend-rows").innerHTML += ["missile", "drone", "explosion", "debris"].map(k => `<div><span style="color:${INC[k].c}">${incIcon(k)}</span>W Polsce: ${INC[k].n.toLowerCase()}</div>`).join("") + `<div><span style="color:#4f9dff">${JET("tank")}</span>Samolot wojskowy (ADS-B)</div>` }, 0);
 
 /* ---------- mapa ---------- */
-const map = L.map("map", { zoomSnap: .25, minZoom: 4, maxZoom: 17, zoomControl: false, attributionControl: false, preferCanvas: true, maxBounds: [[36, -6], [66, 60]] });
+const map = L.map("map", { zoomSnap: .25, minZoom: 4, maxZoom: 17, zoomControl: false, attributionControl: false, preferCanvas: true, maxBounds: [[8, -20], [72, 75]] });
 L.control.zoom({ position: "bottomright" }).addTo(map);
 L.control.scale({ imperial: false, position: "bottomright" }).addTo(map);
 // styl mapy: radar (własna mapa, ulice dopiero po przybliżeniu), ulice albo zdjęcia satelitarne
@@ -84,7 +85,7 @@ map.on("zoomend", updStreets);
 const svgR = L.svg({ padding: .3 });
 const HOME = () => mobile() ? [[48.4, 14.1], [54.9, 30.8]] : [[45.4, 13.9], [55, 38.5]];
 const cssPx = n => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(n)) || 0;
-const homePad = () => ({ paddingTopLeft: [mobile() ? 0 : 14, (cssPx("--hud-b") || 100) + (mobile() ? 4 : -10)], paddingBottomRight: [mobile() ? 0 : cssPx("--panel") + 76, mobile() ? cssPx("--peek") + cssPx("--tl") + 22 : 124] });
+const homePad = () => ({ paddingTopLeft: [mobile() ? 0 : 14, (cssPx("--hud-b") || 100) + (mobile() ? 4 : -10)], paddingBottomRight: [mobile() ? 0 : cssPx("--panel") + 76, mobile() ? cssPx("--peek") + cssPx("--tl") + 58 : 124] });
 let userMoved = false; const cam = { id: null, hold: 0 };
 // wysokość górnego paska: baner i dopasowanie mapy zaczynają się pod nim
 function measureHud() { const t = document.querySelector(".hud.top"); if (t) document.documentElement.style.setProperty("--hud-b", Math.round(Math.max(t.getBoundingClientRect().bottom, document.querySelector(".stats").getBoundingClientRect().bottom)) + "px") }
@@ -113,13 +114,15 @@ function styleBase() {
 }
 styleBase(); baseReady = true; updStreets();
 const label = (ll, html, cls) => L.marker(ll, { interactive: false, keyboard: false, icon: L.divIcon({ className: "", html: `<div class="${cls}">${html}</div>`, iconSize: null, iconAnchor: [3, 7] }) });
+const baseLabels = [], countryLabels = [];
 [["Polska", 52.72, 18.75, "country pl"], ["Ukraina", 49.0, 30.5, "country"], ["Białoruś", 53.5, 27.8, "country"], ["Litwa", 55.35, 24.0, "country"], ["Rosja", 54.95, 21.3, "country"], ["Słowacja", 48.75, 19.3, "country"], ["Czechy", 49.75, 15.3, "country"], ["Mołdawia", 47.2, 28.4, "country"]]
-  .forEach(([t, a, b, c]) => label([a, b], t, c).addTo(map));
+  .forEach(([t, a, b, c]) => countryLabels.push({ mk: label([a, b], t, c).addTo(map), t, big: c.includes("pl") }));
 const CITIES = [["Warszawa", 52.23, 21.01, 1], ["Kraków", 50.06, 19.94, 1], ["Gdańsk", 54.35, 18.65, 1], ["Wrocław", 51.11, 17.03, 1], ["Poznań", 52.41, 16.93, 1], ["Łódź", 51.76, 19.46, 1],
   ["Lublin", 51.25, 22.57, 1], ["Rzeszów", 50.04, 22.0, 1], ["Białystok", 53.13, 23.16, 1], ["Olsztyn", 53.78, 20.49, 1], ["Kielce", 50.87, 20.63, 1], ["Szczecin", 53.43, 14.55, 1], ["Katowice", 50.26, 19.02, 1], ["Bydgoszcz", 53.12, 18.0, 1],
   ["Zamość", 50.72, 23.25], ["Chełm", 51.14, 23.47], ["Hrubieszów", 50.81, 23.89], ["Przemyśl", 49.78, 22.77], ["Biała Podlaska", 52.03, 23.12], ["Suwałki", 54.1, 22.93], ["Włodawa", 51.55, 23.55], ["Tomaszów Lub.", 50.45, 23.42]];
 const FOREIGN = [["Lwów", 49.84, 24.03, 1], ["Łuck", 50.75, 25.34], ["Kowel", 51.21, 24.71], ["Równe", 50.62, 26.25], ["Kijów", 50.45, 30.52, 1], ["Mińsk", 53.9, 27.57, 1], ["Brześć", 52.1, 23.69], ["Grodno", 53.68, 23.83], ["Kaliningrad", 54.71, 20.51], ["Wilno", 54.69, 25.28, 1], ["Odessa", 46.48, 30.72, 1], ["Charków", 49.99, 36.23, 1], ["Tarnopol", 49.55, 25.59], ["Użhorod", 48.62, 22.29], ["Żytomierz", 50.25, 28.66]];
-for (const c of [...CITIES, ...FOREIGN]) label([c[1], c[2]], `<i></i>${c[0]}`, "city" + (c[3] ? " cap" : "")).addTo(map);
+for (const c of [...CITIES, ...FOREIGN].sort((a, b) => (b[3] || 0) - (a[3] || 0))) baseLabels.push({ mk: label([c[1], c[2]], `<i></i>${c[0]}`, "city" + (c[3] ? " cap" : "")).addTo(map), t: c[0], minor: !c[3] });
+baseLabels.push(...countryLabels);
 function nearestPLCity(p) { let b = CITIES[0], m = 1e9; for (const c of CITIES) { const d = km(p, [c[1], c[2]]); if (d < m) { m = d; b = c } } return b[0] }
 
 /* ---------- stan ---------- */
@@ -140,6 +143,16 @@ function sizeCanvas() { const s = map.getSize(); dpr = Math.min(2, window.device
 sizeCanvas(); map.on("resize", sizeCanvas);
 let zooming = false; map.on("zoomstart", () => { zooming = true; cv.style.opacity = 0 }); map.on("zoomend", () => { zooming = false; cv.style.opacity = 1 });
 let lastFrame = 0;
+// światło okrążające granicę Polski: miętowe, bursztynowe albo koralowe, zależnie od stanu
+const RING = (() => { let best = []; const walk = x => { if (!Array.isArray(x)) return; if (Array.isArray(x[0]) && typeof x[0][0] === "number") { if (x.length > best.length) best = x } else x.forEach(walk) }; walk(G.PL || []); let s = 0; return best.map((p, i) => { if (i) s += km(best[i - 1], p); return [p[0], p[1], s] }) })();
+function drawBorder(ts) {
+  if (reduce || RING.length < 9 || map.getZoom() > 9 || mapStyle === "sat") return; const len = RING[RING.length - 1][2], l = +document.body.dataset.l || 0, col = ["#3df0b5", "#ffc23d", "#ff5b6e"][l], head = (ts / 1000 * len / [26, 16, 8][l]) % len, tail = len * .16;
+  const P2 = []; for (let k = 0; k < 2; k++) for (const q of RING) { const dd = head + len - q[2] - k * len; if (dd >= 0 && dd <= tail) { const p = map.latLngToContainerPoint([q[0], q[1]]); P2.push([p.x, p.y, 1 - dd / tail]) } }
+  // każda warstwa to jedna ciągła linia od coraz dalszego miejsca, więc blask rośnie płynnie i bez zgrubień
+  cx.lineCap = cx.lineJoin = "round"; cx.strokeStyle = col;
+  for (let b = 0; b < 6; b++) { const S = P2.filter(p => p[2] >= b / 6); if (S.length < 2) break; cx.beginPath(); cx.moveTo(S[0][0], S[0][1]); for (const p of S) cx.lineTo(p[0], p[1]); cx.globalAlpha = .1; cx.lineWidth = 11; cx.stroke(); cx.globalAlpha = .38; cx.lineWidth = 3.4; cx.stroke() }
+  cx.globalAlpha = 1
+}
 function frame(ts) {
   requestAnimationFrame(frame);
   if (zooming || ts - lastFrame < 33 || document.hidden) return; lastFrame = ts;
@@ -148,28 +161,24 @@ function frame(ts) {
   const s = map.getSize(); cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, s.x, s.y);
   const hist = mode === "hist", PP = P();
   camTick(ts);
-  drawAllTracks(); drawRoute(ts); if (mode === "live") drawMil(PP);
+  drawBorder(ts); drawAllTracks(); drawRoute(ts); if (mode === "live") drawMil(PP);
   for (const t of view) {
     if (t.areaOnly || !shown(t)) continue; const col = TM(t.type).c, isSel = selected === t.id;
     const pts = (t.trail || []).map(q => map.latLngToContainerPoint([q.lat, q.lon]));
     if (mode === "live") for (const c of crumbs.get(t.id) || []) if (c[0] > (t.trailT || 0)) pts.push(map.latLngToContainerPoint([c[1], c[2]]));
     const here = map.latLngToContainerPoint(t.pos); pts.push(here);
-    if (pts.length > 1) {
-      cx.lineCap = "round"; cx.lineJoin = "round";
-      // obramowanie, żeby trasa była widoczna także na czerwonych obszarach alarmów
-      cx.beginPath(); cx.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) cx.lineTo(pts[i].x, pts[i].y);
-      cx.strokeStyle = "rgba(0,0,0,.6)"; cx.lineWidth = isSel ? 7 : 4; cx.stroke();
-      for (let i = 1; i < pts.length; i++) {
-        const f = i / (pts.length - 1); cx.beginPath(); cx.moveTo(pts[i - 1].x, pts[i - 1].y); cx.lineTo(pts[i].x, pts[i].y);
-        cx.strokeStyle = col; cx.globalAlpha = .15 + .75 * f; cx.lineWidth = (isSel ? 2 : 1) + 2.4 * f; cx.stroke()
-      }
-      for (let i = 0; i < pts.length - 1; i++) { cx.beginPath(); cx.arc(pts[i].x, pts[i].y, 1.8, 0, 7); cx.fillStyle = col; cx.globalAlpha = .5; cx.fill() }
-      cx.globalAlpha = 1; cx.shadowBlur = 0;
-      if (!reduce && isSel) { cx.setLineDash([3, 13]); cx.lineDashOffset = -ts / 40; cx.beginPath(); cx.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) cx.lineTo(pts[i].x, pts[i].y); cx.strokeStyle = PP.flow; cx.globalAlpha = .55; cx.lineWidth = 1.3; cx.stroke(); cx.setLineDash([]); cx.lineDashOffset = 0; cx.globalAlpha = 1 }
+    const ing = grouped.has(t.id);
+    if (pts.length > 1) {   // ślad: ciemna podkładka, kolor gęstniejący ku obiektowi, płynące światło
+      cx.lineCap = "round"; cx.lineJoin = "round"; const line = () => { cx.beginPath(); cx.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) cx.lineTo(pts[i].x, pts[i].y) };
+      line(); cx.strokeStyle = "rgba(20,11,58,.55)"; cx.lineWidth = isSel ? 8 : 5; cx.globalAlpha = ing ? .4 : 1; cx.stroke();
+      const g = cx.createLinearGradient(pts[0].x, pts[0].y, here.x, here.y); g.addColorStop(0, col + "33"); g.addColorStop(1, col); if (Math.hypot(pts[0].x - here.x, pts[0].y - here.y) < 2) { g.addColorStop(0, col) }
+      line(); cx.strokeStyle = isSel ? col : g; cx.lineWidth = isSel ? 4 : 2.6; cx.globalAlpha = ing ? .35 : .95; cx.stroke(); cx.globalAlpha = 1;
+      if (!reduce && !ing) { let len = 0; for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+        if (len > 34) { let at = (ts / 1000 * 38 + (t.id.charCodeAt(t.id.length - 1) || 0) * 9) % len; for (let i = 1; i < pts.length; i++) { const q = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y); if (at <= q) { const f = q ? at / q : 0; cx.beginPath(); cx.arc(pts[i - 1].x + (pts[i].x - pts[i - 1].x) * f, pts[i - 1].y + (pts[i].y - pts[i - 1].y) * f, isSel ? 3.4 : 2.6, 0, 7); cx.fillStyle = "#fff"; cx.fill(); break } at -= q } } }
     }
-    if (t.hdg != null && !t.advisory) {
+    if (t.hdg != null && !t.advisory && !ing) {
       const len = t.speed ? t.speed / (isSel ? 2 : 6) : 25, ahead = map.latLngToContainerPoint(move(t.pos, t.hdg, len));
-      cx.setLineDash([4, 6]); cx.beginPath(); cx.moveTo(here.x, here.y); cx.lineTo(ahead.x, ahead.y); cx.strokeStyle = col; cx.globalAlpha = isSel ? .95 : .65; cx.lineWidth = isSel ? 1.8 : 1.2; cx.stroke(); cx.setLineDash([]); cx.globalAlpha = 1;
+      cx.setLineDash([5, 7]); cx.lineDashOffset = reduce ? 0 : -ts / 60; cx.beginPath(); cx.moveTo(here.x, here.y); cx.lineTo(ahead.x, ahead.y); cx.strokeStyle = col; cx.globalAlpha = isSel ? 1 : .8; cx.lineWidth = isSel ? 2.6 : 1.8; cx.stroke(); cx.setLineDash([]); cx.lineDashOffset = 0; cx.globalAlpha = 1;
       if (isSel && t.speed) for (let m = 5; m <= 30; m += 5) {
         const q = map.latLngToContainerPoint(move(t.pos, t.hdg, t.speed * m / 60)); cx.beginPath(); cx.arc(q.x, q.y, m % 10 ? 2.5 : 3.5, 0, 7); cx.fillStyle = col; cx.fill();
         if (m % 10 === 0) { cx.fillStyle = "#fff"; cx.font = "600 11.5px 'Onest',sans-serif"; cx.fillText(`+${m} min`, q.x + 7, q.y + 3) }
@@ -273,7 +282,7 @@ function flightList() {
 function renderFlights() {
   const fl = flightList(); $("fl-n").textContent = fl.length ? fl.length + " tras" : "—";
   if (!fl.length) { $("flights").innerHTML = `<span class="empty">${hist.snaps.length ? "Za mało pozycji, by narysować trasy. Trasy pojawią się, gdy obiekty będą w powietrzu dłużej niż kilka minut." : "Historia jest pusta. Serwer zapisuje pozycje co minutę od chwili wdrożenia; bez serwera historia zbiera się od otwarcia strony."}</span>`; return }
-  $("flights").innerHTML = fl.slice(0, 30).map(f => { const m = TM(f.type); return `<div class="fl" style="--c:${m.c}"><span class="ic">${icon(f.type)}</span><b>${m.n}${f.count > 1 ? " ×" + f.count : ""}${f.live ? ' <span class="tag pl">w powietrzu</span>' : f.killed ? ' <span class="tag ok">zestrzelony</span>' : ' <span class="tag adv">zakończony</span>'}</b><span>${hm(f.first)}–${hm(f.last)} · ${Math.round(f.len)} km trasy · ${f.reports} zgłoszeń · ${f.minD < 1 ? "nad Polską" : "min. " + Math.round(f.minD) + " km od RP"}${f.loc ? " · " + esc(translit(f.loc)) : ""}</span><button class="btn pri" data-id="${esc(f.id)}">▶</button></div>` }).join("")
+  $("flights").innerHTML = fl.slice(0, 30).map(f => { const m = TM(f.type); return `<div class="fl" style="${CS(m)}"><span class="ic">${icon(f.type)}</span><b>${m.n}${f.count > 1 ? " ×" + f.count : ""}${f.live ? ' <span class="tag pl">w powietrzu</span>' : f.killed ? ' <span class="tag ok">zestrzelony</span>' : ' <span class="tag adv">zakończony</span>'}</b><span>${hm(f.first)}–${hm(f.last)} · ${Math.round(f.len)} km trasy · ${f.reports} zgłoszeń · ${f.minD < 1 ? "nad Polską" : "min. " + Math.round(f.minD) + " km od RP"}${f.loc ? " · " + esc(translit(f.loc)) : ""}</span><button class="btn pri" data-id="${esc(f.id)}">▶</button></div>` }).join("")
 }
 $("flights").addEventListener("click", e => { const b = e.target.closest("button[data-id]"); if (!b) return; const f = flightList().find(x => x.id === b.dataset.id); if (!f) return; selected = null; renderDetail(); route = { id: f.id, type: f.type, pts: f.pts }; startReplay(); if (mobile()) setSheet("peek") });
 let allTracks = !!store.get("allTracks", false); $("all-tracks").checked = allTracks;
@@ -504,7 +513,7 @@ function patchMarker(mk, o, cls, m, h, lbl) {
   const root = mk.getElement(), el = root && root.firstElementChild; if (!el) return;
   const keep = el.classList.contains("new") ? " new" : ""; if (el.className !== cls + keep) el.className = cls + keep;
   if (o.hdg != null) { const prev = mk._rot ?? h, d = ((h - prev) % 360 + 540) % 360 - 180; mk._rot = prev + d }
-  el.style.setProperty("--c", m.c); el.style.setProperty("--r", (mk._rot ?? 0) + "deg");
+  el.style.setProperty("--c", m.c); el.style.setProperty("--ic", INK(m)); el.style.setProperty("--r", (mk._rot ?? 0) + "deg");
   if (mk._t !== o.type) { el.querySelector(".plate svg").innerHTML = SVG[o.type] || SVG.unknown; mk._t = o.type }
   const c = o.count > 1 ? String(o.count) : ""; if (mk._c !== c) { const n = el.querySelector(".cnt"); n.textContent = c; n.hidden = !c; mk._c = c }
   if (mk._l !== lbl) { el.querySelector("em").textContent = lbl; mk._l = lbl }
@@ -531,9 +540,77 @@ $("sort").onclick = e => { const b = e.target.closest("button"); if (!b) return;
 /* ---------- karty najbliższych obiektów nad dolnym menu (telefon) ---------- */
 function renderMini() {
   const L = view.filter(o => !o.areaOnly && !o.advisory && o.status !== "stale" && shown(o)).slice(0, 8);
-  $("mini").innerHTML = L.map(o => { const e = etaMain(o); return `<button data-id="${esc(o.id)}" class="${isHot(o) ? "hot" : ""}" style="--c:${TM(o.type).c}">${icon(o.type, o.hdg)}<b>${o.inPL ? "nad Polską" : Math.round(o.dist) + " km"}</b><span>${e ? `dolot za <i data-eta="${e.t}">${fmtEta(e.t)}</i>` : esc(place(o)).split(",")[0]}</span></button>` }).join("") || `<p>${live.haveData || mode === "hist" ? "Brak obiektów w powietrzu." : "Czekam na dane…"}</p>`
+  $("mini").innerHTML = L.map(o => { const e = etaMain(o); return `<button data-id="${esc(o.id)}" class="${isHot(o) ? "hot" : ""}" style="${CS(TM(o.type))}">${icon(o.type, o.hdg)}<b>${o.inPL ? "nad Polską" : Math.round(o.dist) + " km"}</b><span>${e ? `dolot za <i data-eta="${e.t}">${fmtEta(e.t)}</i>` : esc(place(o)).split(",")[0]}</span></button>` }).join("") || `<p>${live.haveData || mode === "hist" ? "Brak obiektów w powietrzu." : "Czekam na dane…"}</p>`
 }
 $("mini").onclick = e => { const b = e.target.closest("button"); if (b) select(b.dataset.id) };
+
+/* ---------- czytelność: grupowanie nakładających się obiektów i podpisy bez kolizji ---------- */
+const grpLayer = L.layerGroup().addTo(map), grpMk = new Map(); let grouped = new Set(), groups = [];
+function burst(ll, t) {
+  const b = L.marker(ll, { interactive: false, keyboard: false, icon: L.divIcon({ className: "", html: `<div class="burst" style="--c:${TM(t).c}"><i></i><i></i></div>`, iconSize: [46, 46], iconAnchor: [23, 23] }) }).addTo(map);
+  setTimeout(() => map.removeLayer(b), 1300)
+}
+const obiektow = n => n === 1 ? "obiekt" : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? "obiekty" : "obiektów";
+// wolna od paneli część mapy, w pikselach kontenera
+function freeRect() { const s = map.getSize(), m = mobile(); return { x0: 8, y0: m ? cssPx("--hud-b") : 8, x1: s.x - (m ? 8 : cssPx("--panel") + 8), y1: s.y - (m ? cssPx("--peek") + cssPx("--tl") + 14 : cssPx("--bottom")) } }
+function layoutMap() {
+  if (zooming) return;
+  const z = map.getZoom(), low = z < 6.25, d = low ? 32 : 38, items = [];
+  for (const o of view) { if (o.areaOnly || !markers.has(o.id) || !shown(o)) continue; const p = map.latLngToContainerPoint(o.pos); items.push({ o, x: p.x, y: p.y, hot: isHot(o) }) }
+  // 1. grupy: przy oddaleniu to, co się nakłada, staje się jednym znacznikiem z liczbą
+  const gs = [], solo = [], own = m => m.o.id === selected || m.o.id === cam.id;
+  if (z >= 9) { const used = new Set(); for (const a of items) { if (used.has(a)) continue; const g = [a]; used.add(a); for (const b of items) if (!used.has(b) && Math.hypot(a.x - b.x, a.y - b.y) < 30) { used.add(b); g.push(b) } g.length > 1 ? gs.push(g) : solo.push(a) } }
+  else {
+    // łączymy tak długo, aż żadne dwa znaczniki (z uwzględnieniem szerokości grupy) nie zachodzą na siebie
+    const box = u => { u.x = u.m.reduce((s, m) => s + m.x, 0) / u.m.length; u.y = u.m.reduce((s, m) => s + m.y, 0) / u.m.length; u.w = u.m.length > 1 ? Math.min(3, new Set(u.m.map(m => m.o.type)).size) * 25 + 8 : d / 2; return u };
+    let U = items.filter(m => !own(m)).sort((a, b) => a.o.id < b.o.id ? -1 : 1).map(m => box({ m: [m] })), again = true;
+    while (again) { again = false; for (let p = 0; p < U.length; p++) for (let q = p + 1; q < U.length; q++) if (Math.abs(U[p].x - U[q].x) < U[p].w + U[q].w - 2 && Math.abs(U[p].y - U[q].y) < d - 2) { U[p].m.push(...U[q].m); box(U[p]); U.splice(q--, 1); again = true } }
+    for (const u of U) u.m.length > 1 ? gs.push(u.m) : solo.push(u.m[0]); solo.push(...items.filter(own))
+  }
+  if (z >= 9) for (const g of gs.splice(0)) { g.forEach((m, i) => { m.dx = Math.round(Math.cos(i / g.length * 6.283) * (16 + g.length * 5)); m.dy = Math.round(Math.sin(i / g.length * 6.283) * (16 + g.length * 5)); m.x += m.dx; m.y += m.dy; solo.push(m) }) }
+  grouped = new Set(); groups = []; const live2 = new Set(), rects = [];
+  const hit = q => rects.some(p => q[0] < p[2] && q[2] > p[0] && q[1] < p[3] && q[3] > p[1]);
+  for (const g of gs) {
+    const by = {}; let n = 0; for (const m of g) { grouped.add(m.o.id); const k = Math.max(1, m.o.count || 1); by[m.o.type] = (by[m.o.type] || 0) + k; n += k }
+    const x = g.reduce((s, m) => s + m.x, 0) / g.length, y = g.reduce((s, m) => s + m.y, 0) / g.length, hot = g.some(m => m.hot);
+    const T = Object.entries(by).sort((p, q) => q[1] - p[1]), html = `<div class="grp${hot ? " hot" : ""}" style="${CS(TM(T[0][0]))}">${T.slice(0, 3).map(([t, k]) => `<span class="bdg" style="${CS(TM(t))}">${icon(t)}</span><b>${k}</b>`).join("")}</div>`;
+    const key = g[0].o.id, ll = map.containerPointToLatLng([x, y]); live2.add(key); groups.push(g);
+    let mk = grpMk.get(key);
+    if (!mk) { mk = L.marker(ll, { keyboard: true, zIndexOffset: 500, title: `${n} ${obiektow(n)}, przybliż`, icon: L.divIcon({ className: "grpw", html, iconSize: [0, 0] }) }).on("click", () => openGroup(mk._ids)).addTo(grpLayer); mk._h = html; grpMk.set(key, mk) }
+    else { mk.setLatLng(ll); if (mk._h !== html) { mk._h = html; const el = mk.getElement(); if (el) { el.innerHTML = html; el.title = `${n} ${obiektow(n)}, przybliż` } } }
+    mk._ids = g.map(m => m.o.id); const w = T.slice(0, 3).length * 27 + 12; rects.push([x - w, y - 18, x + w, y + 18])
+  }
+  for (const [k, mk] of grpMk) if (!live2.has(k)) { grpLayer.removeLayer(mk); grpMk.delete(k) }
+  const rd = low ? 15 : 19; for (const m of solo) rects.push([m.x - rd, m.y - rd, m.x + rd, m.y + rd]);
+  const planes = []; if (milOn) for (const mk of milMk.values()) { const p = map.latLngToContainerPoint(mk.getLatLng()); planes.push([mk, p]); rects.push([p.x - 15, p.y - 15, p.x + 15, p.y + 15]) }
+  // 2. podpisy obiektów: najpierw wybrany i groźne; prawa strona, potem lewa, inaczej bez podpisu
+  for (const m of items) { const el = markers.get(m.o.id).getElement()?.firstElementChild; m.el = el; if (!el) continue; const g = grouped.has(m.o.id); el.classList.toggle("ing", g); el.style.translate = m.dx || m.dy ? `${m.dx}px ${m.dy}px` : "" }
+  solo.sort((a, b) => (b.o.id === selected) - (a.o.id === selected) || b.hot - a.hot || a.o.dist - b.o.dist);
+  for (const m of solo) {
+    if (!m.el) continue; const must = m.o.id === selected || m.hot, eta = must && !m.el.querySelector(".eta").hidden;
+    if (low && !must) { m.el.classList.add("nolb"); continue }
+    const w = Math.max((m.el.querySelector("em").textContent.length) * 7.6 + 24, eta ? 128 : 0), hh = eta ? 44 : 14, R1 = [m.x + rd, m.y - 14, m.x + rd + w, m.y + hh], L1 = [m.x - rd - w, m.y - 14, m.x - rd, m.y + hh];
+    const right = !hit(R1), left = !right && !hit(L1); m.el.classList.toggle("lbl", left); m.el.classList.toggle("nolb", !right && !left && m.o.id !== selected);
+    if (right || left) rects.push(right ? R1 : L1)
+  }
+  for (const [mk, p] of planes) { const e = mk.getElement()?.querySelector("em"); if (!e) continue; const q = [p.x + 16, p.y - 13, p.x + 22 + e.textContent.length * 7.4 + 14, p.y + 13], ok = !low && !hit(q); e.classList.toggle("hid", !ok); if (ok) rects.push(q) }
+  // 3. nazwy miast i państw ustępują obiektom i sobie nawzajem
+  for (const b of baseLabels) {
+    const el = b.mk.getElement()?.firstElementChild; if (!el) continue; const p = map.latLngToContainerPoint(b.mk.getLatLng());
+    const q = [p.x - 4, p.y - 8, p.x + b.t.length * (b.big ? 14 : 7.2) + 10, p.y + (b.big ? 22 : 11)], ok = !(low && b.minor) && !hit(q); el.classList.toggle("hid", !ok); if (ok) rects.push(q)
+  }
+  // 4. ile obiektów jest poza widokiem i w którą stronę
+  const F = freeRect(), out = items.filter(m => m.x < F.x0 || m.x > F.x1 || m.y < F.y0 || m.y > F.y1), off = $("offs"); off.hidden = !out.length || !!cam.id;
+  if (out.length) { const cx0 = (F.x0 + F.x1) / 2, cy0 = (F.y0 + F.y1) / 2, ax = out.reduce((s, m) => s + m.x, 0) / out.length - cx0, ay = out.reduce((s, m) => s + m.y, 0) / out.length - cy0;
+    $("offs-t").textContent = `${out.length} ${obiektow(out.length)} poza mapą`; off.querySelector("svg").style.transform = `rotate(${Math.round(Math.atan2(ay, ax) / R)}deg)` }
+}
+function fitIds(ids, extra) {
+  const P = view.filter(o => ids.includes(o.id)).map(o => o.pos).concat(extra || []); if (!P.length) return; userMoved = true; const h = homePad();
+  map.flyToBounds(L.latLngBounds(P), { paddingTopLeft: [h.paddingTopLeft[0] + 36, h.paddingTopLeft[1] + 36], paddingBottomRight: [h.paddingBottomRight[0] + 36, h.paddingBottomRight[1] + 36], maxZoom: 9.25, duration: .9 })
+}
+function openGroup(ids) { if (selected) select(null); if (mobile()) setSheet("peek"); fitIds(ids) }
+$("offs").onclick = () => fitIds(view.filter(o => !o.areaOnly && shown(o)).map(o => o.id), G.PL && !mobile() ? [[49, 14.2], [54.8, 24.1]] : []);
+map.on("zoomend moveend resize", () => setTimeout(layoutMap, 0)); setInterval(() => { if (!document.hidden) layoutMap() }, 1000);
 
 function renderMarkers() {
   const seen = new Set(); areaLayer.clearLayers();
@@ -541,7 +618,7 @@ function renderMarkers() {
     if (!shown(o)) continue; const m = TM(o.type);
     if (o.areaOnly) { const ob = OBL_BY_NAME.get(o.region); if (ob) L.polygon(ob.g, { renderer: svgR, className: "area-hatch", color: m.c, weight: 2, dashArray: "6 6", fillColor: m.c, fillOpacity: .1 }).bindTooltip(tipHTML(o), { className: "tip", sticky: true }).on("click", () => select(o.id)).addTo(areaLayer); continue }
     seen.add(o.id); const hot = !o.advisory && (o.inPL || o.dist < thr || o.toPL);
-    const h = o.hdg ?? 0, lbl = `${m.s}${o.dist < 600 ? " · " + (o.inPL ? "nad Polską" : Math.round(o.dist) + " km") : ""}`;
+    const h = o.hdg ?? 0, lbl = `${hot || selected === o.id ? m.s + " · " : ""}${o.inPL ? "nad Polską" : Math.round(o.dist) + " km"}`;
     const sk = (o.state || {}).k;
     const cls = `tk tk-${o.type}${hot && sk !== "old" && sk !== "killed" ? " hot" : ""}${o.advisory ? " adv" : ""}${o.status === "stale" || sk === "old" ? " stale" : ""}${sk === "killed" ? " killed" : ""}${o.lifecycle === "uncertain" ? " unc" : ""}${o.hdg == null ? " nohdg" : ""}${selected === o.id ? " sel" : ""}${o.inPL ? " inpl" : ""}${!hot && selected !== o.id ? " far" : ""}`;
     let mk = markers.get(o.id);
@@ -551,7 +628,11 @@ function renderMarkers() {
     mk.setZIndexOffset(selected === o.id ? 2000 : hot ? 1000 : 0);
     mk.setTooltipContent(tipHTML(o))
   }
-  for (const [id, mk] of markers) if (!seen.has(id)) { tkLayer.removeLayer(mk); markers.delete(id) }
+  for (const [id, mk] of markers) if (!seen.has(id)) {
+    if (mode === "live" && !reduce && !grouped.has(id) && !view.some(o => o.id === id)) burst(mk.getLatLng(), mk._t);
+    tkLayer.removeLayer(mk); markers.delete(id)
+  }
+  layoutMap();
   selLayer.clearLayers();
   const s = view.find(o => o.id === selected);
   if (s && !s.areaOnly && s.uncertaintyKm) L.circle(s.pos, { radius: s.uncertaintyKm * 1000, renderer: svgR, className: "unc", color: TM(s.type).c, weight: 1.2, dashArray: "4 5", fillColor: TM(s.type).c, fillOpacity: .07, interactive: false }).addTo(selLayer);
@@ -585,7 +666,7 @@ function camStart(id) {
 function camStop(msg) { if (!cam.id) return; cam.id = null; $("cam").hidden = true; document.body.classList.remove("camon"); measureHud(); if (msg) toast(msg) }
 function camHud() {
   const o = view.find(x => x.id === cam.id); if (!o) return; const E = o.eta || {}, C = o.chain;
-  $("cam-ic").innerHTML = icon(o.type, o.hdg); $("cam").style.setProperty("--c", TM(o.type).c); $("cam-t").textContent = TM(o.type).n + (o.count > 1 ? " ×" + o.count : "");
+  $("cam-ic").innerHTML = icon(o.type, o.hdg); $("cam").style.cssText = CS(TM(o.type)); $("cam-t").textContent = TM(o.type).n + (o.count > 1 ? " ×" + o.count : "");
   $("cam-v").textContent = o.speed ? Math.round(o.speed) + " km/h" : "—"; $("cam-h").textContent = o.hdg == null ? "—" : Math.round(o.hdg) + "° " + dirName(o.hdg);
   $("cam-d").textContent = o.inPL ? "nad RP" : (o.dist < 100 ? o.dist.toFixed(1).replace(".", ",") : Math.round(o.dist)) + " km"; $("cam-e").textContent = E.pl ? fmtEta(E.pl) : "inny kurs";
   $("cam-p").textContent = `${place(o)}. ${C && C.pts.length > 1 ? "Śledzony od " + hm(C.pts[0][0]) + ". " : ""}${o.est ? "Prędkość szacowana, pozycja" : "Pozycja"} przybliżona.`
@@ -608,12 +689,12 @@ function renderList() {
   if (!live.haveData && mode !== "hist") return;
   const rows = pts.slice(0, 25).map(o => {
     const m = TM(o.type), hot = !o.advisory && (o.inPL || o.dist < thr || o.toPL);
-    return `<button class="it${hot ? " hot" : ""}${selected === o.id ? " sel" : ""}" data-id="${esc(o.id)}" style="--c:${m.c}"><span class="ic">${icon(o.type, o.hdg)}</span>
+    return `<button class="it${hot ? " hot" : ""}${selected === o.id ? " sel" : ""}" data-id="${esc(o.id)}" style="${CS(m)}"><span class="ic">${icon(o.type, o.hdg)}</span>
       <span class="t">${m.n}${o.count > 1 ? " ×" + o.count : ""}${o.inPL ? '<span class="tag pl">nad RP</span>' : o.toPL ? '<span class="tag pl">kurs na RP</span>' : ""}${o.advisory ? '<span class="tag adv">obserwacja</span>' : ""}</span>
       <span class="d">${o.inPL ? "0" : Math.round(o.dist)} km${etaMain(o) ? `<small class="eta-l${etaMain(o).k === "me" ? " me" : ""}" title="${etaMain(o).k === "me" ? "Szacowany czas dolotu do Ciebie" : "Szacowany czas do granicy RP"}"><b data-eta="${etaMain(o).t}">${fmtEta(etaMain(o).t)}</b></small>` : ""}</span>
       <span class="s" title="${esc((o.state || {}).n || "")}"><i class="sd" style="--sc:${(o.state || {}).c || "#7b8aa3"}"></i>${esc(place(o))}${o.updatedAt ? ", " + fmtAgo(o.updatedAt) : ""}</span></button>`
   });
-  for (const o of area.slice(0, 8)) { const m = TM(o.type); rows.push(`<button class="it" data-id="${esc(o.id)}" style="--c:${m.c}"><span class="ic">${icon(o.type)}</span><span class="t">${m.n}${o.count > 1 ? " ×" + o.count : ""}<span class="tag area">tylko obwód</span></span><span class="d">—</span><span class="s">${esc(plRegion(o.region))}${o.updatedAt ? " · " + fmtAgo(o.updatedAt) : ""}</span></button>`) }
+  for (const o of area.slice(0, 8)) { const m = TM(o.type); rows.push(`<button class="it" data-id="${esc(o.id)}" style="${CS(m)}"><span class="ic">${icon(o.type)}</span><span class="t">${m.n}${o.count > 1 ? " ×" + o.count : ""}<span class="tag area">tylko obwód</span></span><span class="d">—</span><span class="s">${esc(plRegion(o.region))}${o.updatedAt ? " · " + fmtAgo(o.updatedAt) : ""}</span></button>`) }
   $("list").innerHTML = rows.join("") || `<span class="empty">${flt ? "Nie ma teraz obiektów tego typu." : "Brak aktywnych zagrożeń w powietrzu."}</span>`;
 }
 $("list").addEventListener("click", e => { const b = e.target.closest(".it"); if (b) select(b.dataset.id) });
@@ -625,7 +706,7 @@ function renderDetail() {
   if (route && route.id === o.id && !replay && hist.snaps.length) route.pts = routeFor(o.id);
   const m = TM(o.type), conf = { low: 33, medium: 66, high: 100 }[o.confidenceLevel || o.displayConfidence] ?? null;
   const E = o.eta || {}, etaBox = (E.pl || E.me) ? `<div class="etabox">${E.pl ? `<div><span>Do granicy RP</span><b data-eta="${E.pl}">${fmtEta(E.pl)}</b></div>` : ""}${E.me ? `<div class="me"><span>Do Twojej lokalizacji</span><b data-eta="${E.me}">${fmtEta(E.me)}</b></div>` : ""}<p>Szacunek z aktualnego kursu i prędkości (${Math.round(o.speed)} km/h). Obiekty zmieniają kurs, traktuj to orientacyjnie.</p></div>` : "";
-  const el = $("detail"); el.style.setProperty("--c", m.c);
+  const el = $("detail"); el.style.setProperty("--c", m.c); el.style.setProperty("--ic", INK(m));
   el.innerHTML = `<div class="dhead"><div class="big">${icon(o.type, o.hdg)}</div><div><h3>${m.n}${o.count > 1 ? " ×" + o.count : ""}</h3><p>${esc(place(o)) || "—"}</p></div><button class="x" id="d-close" aria-label="Zamknij szczegóły">×</button></div>
     ${o.inPL ? `<div class="chips"><span class="chip">Nad Polską, okolice m. ${esc(nearestPLCity(o.pos))}</span></div>` : o.toPL ? `<div class="chips"><span class="chip">Kurs w stronę Polski</span></div>` : ""}${etaBox}
     <div class="row" style="flex-wrap:nowrap;gap:12px">${compass(o.hdg, m.c)}<div class="kv" style="flex:1">
@@ -646,11 +727,17 @@ function renderDetail() {
   $("d-close").onclick = () => select(null); if ($("d-cam")) $("d-cam").onclick = () => camStart(o.id);
   const rb = $("d-replay"); if (rb) rb.onclick = startReplay;
 }
-function setStat(id, v) { const el = $(id); el.textContent = v; el.parentElement.classList.toggle("zero", v === 0 || v === "—") }
+const rollT = new WeakMap();
+function roll(el, v) {   // liczba dochodzi do nowej wartości
+  if (el._v === v) return; const from = +el._v || 0; el._v = v; cancelAnimationFrame(rollT.get(el));
+  if (reduce || document.hidden || typeof v !== "number") { el.textContent = v; return } const t0 = performance.now();
+  const step = t => { const k = Math.min(1, Math.max(0, (t - t0) / 700)), e = 1 - Math.pow(1 - k, 3); el.textContent = Math.round(from + (v - from) * e); if (k < 1) rollT.set(el, requestAnimationFrame(step)) }; rollT.set(el, requestAnimationFrame(step))
+}
+function setStat(id, v) { const el = $(id); id === "s-obl" ? el.textContent = v : roll(el, v); el.parentElement.classList.toggle("zero", v === 0 || v === "—") }
 function renderStats() {
   const c = t => view.filter(o => o.type === t && !o.advisory).reduce((a, o) => a + (o.count > 1 ? o.count : 1), 0);
   setStat("s-uav", c("uav") + c("recon")); setStat("s-mis", c("missile")); setStat("s-bal", c("ballistic")); setStat("s-kab", c("kab"));
-  const near = view.find(o => o.dist != null && !o.advisory); $("s-near").textContent = near ? Math.round(near.dist) : "—"; $("gauge").style.setProperty("--p", near ? Math.round(Math.max(.03, 1 - near.dist / 800) * 100) + "%" : "0%");
+  const near = view.find(o => o.dist != null && !o.advisory); roll($("s-near"), near ? Math.round(near.dist) : "—"); $("gauge").style.setProperty("--p", near ? Math.round(Math.max(.03, 1 - near.dist / 800) * 100) + "%" : "0%");
   const n = view.length;
   $("peek-l").innerHTML = curTab !== "teraz" ? TAB_N[curTab] : near ? "Najbliżej Polski" : (live.haveData || mode === "hist") ? "Brak obiektów z pozycją" : "Czekam na dane…";
   $("peek-r").textContent = n ? n + " w powietrzu" : ""
@@ -674,7 +761,7 @@ function renderAlerts(n) {
     lastAlertsKey = key; alertLayer.clearLayers();
     for (const a of n.items) {
       const g = a.kind === "r" ? RAION.get(a.key) : OBL.get(a.key); if (!g) continue;
-      L.polygon(g.g, { renderer: svgR, className: a.kind === "r" ? "al-raion" : "al-obl", color: "#ff5252", weight: a.kind === "r" ? .6 : 1, opacity: a.kind === "r" ? .28 : .5, fillColor: "#ff5252", fillOpacity: .13 })
+      L.polygon(g.g, { renderer: svgR, className: a.kind === "r" ? "al-raion" : "al-obl", color: "#ff3d7f", weight: 1, opacity: a.kind === "r" ? .1 : .3, fillColor: "#ff2f74", fillOpacity: .24 })
         .bindTooltip(`<b>${esc(a.kind === "r" ? plRaion(a.name) : plRegion(a.name))}</b>${a.kind === "r" && (a.oblast || (RAION.get(a.key) || {}).o) ? "<br>" + esc(plRegion(a.oblast || RAION.get(a.key).o)) : ""}<br>Alarm lotniczy${a.since ? " od " + hm(a.since) : a.kind === "o" ? " w całym obwodzie" : ""}`, { className: "tip", sticky: true }).addTo(alertLayer)
     }
   }
@@ -1571,6 +1658,12 @@ function tabBadges() {
 /* ---------- wysuwany panel na telefonie ---------- */
 const side = $("side"), grab = $("grab"), ORDER = ["peek", "half", "full"];
 function setSheet(st) { side.dataset.s = st; side.style.transform = ""; if (typeof syncNav === "function" && $("bnav")) syncNav() }
+// podświetlenie aktywnej pozycji menu przejeżdża na nowe miejsce
+for (const nav of [$("tabs"), $("bnav")]) {
+  const sel = nav.id === "tabs" ? '[aria-selected="true"]' : '[aria-current="true"]';
+  const mv = () => { const b = nav.querySelector(sel); if (!b || !b.offsetWidth) return; nav.style.setProperty("--nx", b.offsetLeft + "px"); nav.style.setProperty("--nw", b.offsetWidth + "px"); nav.classList.add("slid") };
+  new MutationObserver(mv).observe(nav, { subtree: true, attributes: true, attributeFilter: ["aria-selected", "aria-current"] }); new ResizeObserver(mv).observe(nav); mv()
+}
 let drag = null;
 grab.addEventListener("pointerdown", e => { if (!mobile()) return; const r = side.getBoundingClientRect(); drag = { y0: e.clientY, off0: r.top - (innerHeight - r.height), moved: false }; side.classList.add("drag"); grab.setPointerCapture(e.pointerId) });
 grab.addEventListener("pointermove", e => {

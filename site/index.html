@@ -689,6 +689,7 @@ h2 .badge{background:var(--red);color:#fff;border-radius:999px;padding:2px 7px;f
     </div>
 
     <div class="hud alerts" id="alerts" aria-live="assertive"></div>
+    <button class="hud offs" id="offs" hidden><span id="offs-t"></span><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M3 10h13M11 5l5 5-5 5"/></svg></button>
     <div class="hud histflag" id="histflag" hidden><span id="histtxt">Historia</span><button id="hist-back">Wróć na żywo</button></div>
 
     <div class="hud mapbtns" id="mapbtns">
@@ -719,7 +720,7 @@ h2 .badge{background:var(--red);color:#fff;border-radius:999px;padding:2px 7px;f
 
     <details class="hud legend glass" id="legend">
       <summary>Legenda</summary>
-      <div id="legend-rows"></div>
+      <div id="legend-rows"></div><p class="lgk">Liczba kilometrów to odległość do granicy Polski.</p>
       <div><svg viewBox="0 0 16 16"><rect x="1" y="4" width="14" height="8" rx="2" fill="rgba(255,59,78,.35)" stroke="#ff3b4e"/></svg>Alarm lotniczy (rejon lub obwód)</div>
       <div><svg viewBox="0 0 16 16"><path d="M1 8h14" stroke="#fff" stroke-width="2.4"/><path d="M1 8h14" stroke="none"/></svg>Granica Polski</div>
     </details>
