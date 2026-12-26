@@ -29,13 +29,27 @@
 
   const low = s => /^(MiG|[A-Z]{2})/.test(s) ? s : s[0].toLowerCase() + s.slice(1);
 
+  // najkrótsza odległość punktu od brzegu wielokąta [[lat, lon], …] w km
+  function edgeKm(p, ring) {
+    if (Array.isArray(ring[0][0])) return Math.min(...ring.map(r => edgeKm(p, r)));
+    const kx = Math.cos(p[0] * Math.PI / 180) * 111.32, ky = 110.57; let m = 1e9;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const ax = (ring[j][1] - p[1]) * kx, ay = (ring[j][0] - p[0]) * ky, dx = (ring[i][1] - p[1]) * kx - ax, dy = (ring[i][0] - p[0]) * ky - ay, q = dx * dx + dy * dy, f = q ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / q)) : 0;
+      m = Math.min(m, Math.hypot(ax + dx * f, ay + dy * f))
+    }
+    return m
+  }
+  // granice powiatów na mapie są uproszczone: do 3 km od alertu liczy się jak wewnątrz, do 15 km „tuż obok”
+  const rcbPlace = (d, sameVoiv) => d <= 3 ? "in" : d <= 15 ? "next" : sameVoiv ? "part" : null;
+
   // odpowiedź dla jednego miejsca; l: 0 spokój, 1 uwaga, 2 zagrożenie
-  function placeAnswer({ n, rcb, near, inc, zone, stale }) {
+  function placeAnswer({ n, rcb, rcbKm, near, inc, zone, stale }) {
     const R = (l, t, s = "") => ({ l, t: `${n}: ${t}`, s });
     if (rcb === "in") return R(2, "alert RCB", "Zagrożenie atakiem z powietrza. Znajdź bezpieczne miejsce.");
     if (near && near.d < 30) return R(2, `${low(near.n)} ${Math.round(near.d)} km stąd`, "Słuchaj komunikatów RCB.");
     if (inc && inc.ms < 3 * 3600e3) return R(inc.ms <= 15 * 60000 ? 2 : 1, `${low(inc.n)} leci w tę stronę`, `Dolot ${etaText(inc.ms)}. Obiekt może skręcić.`);
-    if (rcb === "part") return R(1, "alert RCB w części województwa", "Nie obejmuje Twojego powiatu.");
+    if (rcb === "next") return R(1, "alert RCB tuż obok", `Obszar alertu jest ok. ${Math.round(rcbKm)} km stąd. Bądź w gotowości i śledź komunikaty.`);
+    if (rcb === "part") return R(1, "alert RCB w części województwa", "Według komunikatu nie obejmuje Twojego powiatu.");
     if (zone) return R(1, "uwaga", zone + ".");
     if (stale) return R(1, "nie wiem, brak świeżych danych", "Sprawdź komunikaty RCB i lokalnych służb.");
     return R(0, "brak zagrożeń w danych")
@@ -44,5 +58,5 @@
   // źródło samolotów wojskowych nie działa: ostatni błąd jest nowszy niż dane, a dane starsze niż 10 min
   const milDown = (s, now) => !s || !s.t && !(s.ac || []).length || !!s.err && s.err.t > s.t && now - s.t > 10 * 60000;
 
-  globalThis.SNL = { low, etaText, agoText, freshness, placeAnswer, milDown }
+  globalThis.SNL = { low, etaText, agoText, freshness, placeAnswer, edgeKm, rcbPlace, milDown }
 })();

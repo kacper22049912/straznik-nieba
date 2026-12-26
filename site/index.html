@@ -55,7 +55,6 @@
     <div class="hud histflag" id="histflag" hidden><span id="histtxt">Historia</span><button id="hist-back">Wróć na żywo</button></div>
 
     <div class="hud mapbtns" id="mapbtns">
-      <button id="tl-btn" title="Oś czasu" aria-label="Oś czasu" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 2"/><path d="M4.6 8.5a8.5 8.5 0 1 1 -.9 5"/><path d="M4 4v5h5"/></svg></button>
       <button id="lay-btn" title="Warstwy mapy" aria-label="Warstwy mapy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l-8 4l8 4l8 -4l-8 -4"/><path d="M4 12l8 4l8 -4"/><path d="M4 16l8 4l8 -4"/></svg></button>
       <button id="loc-btn" title="Pokaż moją lokalizację" aria-label="Moja lokalizacja"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><path d="M12 12m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/></svg></button>
     </div>
@@ -134,7 +133,7 @@
         <div class="events" id="events"><span class="empty">Cisza. Odezwę się, gdy coś będzie leciało w stronę Polski, wleci nad Polskę albo RCB ogłosi alert.</span></div>
       </div>
       <div class="sec" data-tab="teraz">
-        <h2>W powietrzu <span class="n" id="n-list">—</span></h2>
+        <h2 class="wide">W powietrzu <span class="n" id="n-list">—</span></h2>
         <div class="listbar"><div class="seg" id="sort"><button data-s="near" aria-pressed="true">Najbliższe</button><button data-s="new" aria-pressed="false">Najnowsze</button></div><button class="clr" id="flt-x" hidden></button></div>
         <div class="list" id="list"><span class="empty">Czekam na dane…</span></div>
       </div>

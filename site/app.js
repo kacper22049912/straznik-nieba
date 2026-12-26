@@ -31,9 +31,19 @@ const DIRS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW"
 const dirName = h => DIRS[Math.round(((h % 360) + 360) % 360 / 22.5) % 16];
 
 /* ---------- typy i sylwetki (dziób w górę, obracane wg kursu) ---------- */
-// widoki z góry wyrenderowane z tych samych modeli co widok 3D (icons/t)
-const pic = n => `<image href="icons/t/${n}.webp" width="64" height="64"/>`, SVG = Object.fromEntries(["uav", "recon", "missile", "ballistic", "kab", "mig31k"].map(k => [k, pic(k)]));
-SVG.unknown = '<path fill="#fff" stroke="#1b1147" stroke-width="3" stroke-linejoin="round" d="M32 6 54 32 32 58 10 32z"/><path fill="none" stroke="#1b1147" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M25.500 25.500a6.500 6.500 0 1 1 9.600 5.700c-2 1.100-3.100 2.300-3.100 4.800"/><circle fill="#1b1147" cx="32" cy="44" r="3"/>';
+// płaskie sylwetki w stylu aplikacji: jeden kolor (--ic), prawa połowa przyciemniona kolorem znacznika (--c)
+const SHAPE = {
+  uav: "M32 4c3 0 5 4 5 9v8l21 23v-4a2 2 0 0 1 4 0v16a2 2 0 0 1-4 0v-3H38l-1 5H27l-1-5H6v3a2 2 0 0 1-4 0V40a2 2 0 0 1 4 0v4l21-23v-8c0-5 2-9 5-9z",
+  recon: "M32 5c3 0 4 4 4 8v6l21 1.500a3 3 0 0 1 3 3v3a3 3 0 0 1-3 3L36 31l-1 17 9 3v6H20v-6l9-3-1-17-21-1.500a3 3 0 0 1-3-3v-3a3 3 0 0 1 3-3L28 19v-6c0-4 1-8 4-8z",
+  missile: "M32 2c5 4 7 9 7 15v11l11 7v5l-11-2v14l7 5v5H18v-5l7-5V38l-11 2v-5l11-7V17c0-6 2-11 7-15z",
+  ballistic: "M32 3c6 7 9 14 9 22v18l9 9v8l-12-4H26l-12 4v-8l9-9V25c0-8 3-15 9-22z",
+  kab: "M32 3c8 0 13 9 13 20 0 9-3 15-7 21l10 8v9H16v-9l10-8c-4-6-7-12-7-21C19 12 24 3 32 3z",
+  mig31k: "M32 3c2.500 4 4 9 4.500 15l3 4 18 17v7l-15-3-1 5 8 7v5l-12-2h-11l-12 2v-5l8-7-1-5-15 3v-7l18-17 3-4C28 12 29.500 7 32 3z",
+  plane: "M32 4c3.500 0 5 5 5 10v9l23 13v6l-23-5v12l8 6v5l-13-3-13 3v-5l8-6V37L4 42v-6l23-13v-9c0-5 1.500-10 5-10z",
+  heli: "M32 14c5 0 8 5 8 11s-2 9-5 11l-1 15h6v5H24v-5h6l-1-15c-3-2-5-5-5-11s3-11 8-11z"
+};
+const flat = (k, more = "") => `<path fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="${SHAPE[k]}"/><path class="half" d="${SHAPE[k]}"/>${more}`, SVG = Object.fromEntries(["uav", "recon", "missile", "ballistic", "kab", "mig31k"].map(k => [k, flat(k)]));
+SVG.unknown = '<path fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" d="M21 23a11 11 0 1 1 16 9.500c-3.500 2-5 4-5 8"/><circle fill="currentColor" cx="32" cy="53" r="5"/>';
 const svgOf = t => `<svg viewBox="0 0 64 64">${SVG[t] || SVG.unknown}</svg>`;
 const TYPES = {
   uav: { n: "Dron uderzeniowy", s: "Shahed", c: "#f0323f" }, recon: { n: "Dron rozpoznawczy", s: "Zwiad", c: "#ff9ccb", i: 1 },
@@ -110,7 +120,7 @@ let laterT = 0, laterAt = 0;
 function later() { if (laterT) return; laterAt = performance.now(); const go = () => { if (busy() && performance.now() - laterAt < 4000) { laterT = setTimeout(go, 150); return } laterT = 0; if (live.haveData && mode === "live") recompute() }; laterT = setTimeout(go, 150) }
 const HOME = () => mobile() ? [[48.4, 14.1], [54.9, 30.8]] : [[45.4, 13.9], [55, 38.5]];
 const cssPx = n => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(n)) || 0;
-const botPx = () => cssPx("--nav") + cssPx("--tl") + 20;   // telefon: menu i ewentualnie oś czasu
+const botPx = () => cssPx("--nav") + cssPx("--tl") + 8;   // telefon: dolny panel z osią czasu i menu
 const homePad = () => ({ paddingTopLeft: [mobile() ? 0 : 14, (cssPx("--hud-b") || 100) + (mobile() ? 4 : -10)], paddingBottomRight: [mobile() ? 0 : cssPx("--panel") + 76, mobile() ? botPx() + 14 : 80] });
 let userMoved = false; const cam = { id: null, hold: 0 };
 // wysokość górnego paska: baner i dopasowanie mapy zaczynają się pod nim
@@ -659,7 +669,7 @@ function layoutMap() {
     if (!m.el) continue; const must = m.o.id === selected || m.hot, eta = must && !m.el.querySelector(".eta").hidden;
     if (low && !must) { m.el.classList.add("nolb"); continue }
     const w = Math.max((m.el.querySelector("em").textContent.length) * 7.6 + 24, eta ? 205 : 0), hh = eta ? 44 : 14, R1 = [m.x + rd, m.y - 14, m.x + rd + w, m.y + hh], L1 = [m.x - rd - w, m.y - 14, m.x - rd, m.y + hh];
-    const X = map.getSize().x - (mobile() ? 0 : cssPx("--panel")), inR = R1[2] <= X, inL = L1[0] >= 0, okR = !hit(R1), okL = !hit(L1), left = okL && inL && !(okR && inR) || okL && !okR, right = okR && !left; m.el.classList.toggle("lbl", left); m.el.classList.toggle("nolb", !right && !left && m.o.id !== selected);
+    const X = map.getSize().x - (mobile() ? 0 : cssPx("--panel")), inR = R1[2] <= X, inL = L1[0] >= 0, okR = !hit(R1), okL = !hit(L1), left = okL && inL && !(okR && inR) || okL && !okR || m.o.id === selected && !inR && inL, right = okR && !left; m.el.classList.toggle("lbl", left); m.el.classList.toggle("nolb", !right && !left && m.o.id !== selected);
     if (right || left) rects.push(right ? R1 : L1)
   }
   for (const [mk, p] of planes) { const e = mk.getElement()?.querySelector("em"); if (!e) continue; const q = [p.x + 16, p.y - 13, p.x + 22 + e.textContent.length * 7.4 + 14, p.y + 13], ok = !low && !hit(q); e.classList.toggle("hid", !ok); if (ok) rects.push(q) }
@@ -757,7 +767,7 @@ $("cam-next").onclick = () => { const L = view.filter(o => !o.areaOnly && !o.adv
 function renderList() {
   const V = view.filter(shown), pts = V.filter(o => !o.areaOnly), area = V.filter(o => o.areaOnly);
   if (sortBy === "new") pts.sort((a, b) => (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0));
-  $("n-list").textContent = (live.haveData || mode === "hist") ? `${pts.length + area.length} ${pts.length + area.length === 1 ? "obiekt" : "obiektów"}` : "—";
+  $("n-list").textContent = (live.haveData || mode === "hist") ? `${pts.length + area.length} ${obiektow(pts.length + area.length)}` : "—";
   if (!live.haveData && mode !== "hist") return;
   const rows = pts.slice(0, 25).map(o => {
     const m = TM(o.type), hot = !o.advisory && (o.inPL || o.dist < thr || o.toPL);
@@ -779,7 +789,7 @@ function renderDetail() {
   const m = TM(o.type), conf = { low: 33, medium: 66, high: 100 }[o.confidenceLevel || o.displayConfidence] ?? null;
   const E = o.eta || {}, etaBox = (E.pl || E.me) ? `<div class="etabox">${E.pl ? `<div><span>Do granicy RP</span><b data-eta="${E.pl}">${fmtEta(E.pl)}</b></div>` : ""}${E.me ? `<div class="me"><span>Do Twojej lokalizacji</span><b data-eta="${E.me}">${fmtEta(E.me)}</b></div>` : ""}<p>Szacunek z aktualnego kursu i prędkości (${Math.round(o.speed)} km/h). Obiekty zmieniają kurs, traktuj to orientacyjnie.</p></div>` : "";
   const el = $("detail"); el.style.setProperty("--c", m.c); el.style.setProperty("--ic", INK(m));
-  if (!setHTML(el, `<div class="dhead"><div class="big${SVG[o.type] && o.type !== "unknown" ? " r3" : ""}">${SVG[o.type] && o.type !== "unknown" ? `<img src="icons/t/${o.type}-3d.webp" alt="" width="84" height="84">` : icon(o.type, o.hdg)}</div><div><h3>${m.n}${o.count > 1 ? " ×" + o.count : ""}</h3><p>${esc(place(o)) || "—"}</p></div><button class="x" id="d-close" aria-label="Zamknij szczegóły">×</button></div>
+  if (!setHTML(el, `<div class="dhead"><div class="big">${icon(o.type, o.hdg)}</div><div><h3>${m.n}${o.count > 1 ? " ×" + o.count : ""}</h3><p>${esc(place(o)) || "—"}</p></div><button class="x" id="d-close" aria-label="Zamknij szczegóły">×</button></div>
     ${o.inPL ? `<div class="chips"><span class="chip">Nad Polską, okolice m. ${esc(nearestPLCity(o.pos))}</span></div>` : o.toPL ? `<div class="chips"><span class="chip">Kurs w stronę Polski</span></div>` : ""}${etaBox}
     <div class="row" style="flex-wrap:nowrap;gap:12px">${compass(o.hdg, m.c)}<div class="kv" style="flex:1">
       <div><span>Do granicy</span><b>${o.areaOnly ? "—" : o.inPL ? "0 km" : Math.round(o.dist) + " km"}</b></div>
@@ -812,8 +822,8 @@ function renderStats() {
   setStat("s-uav", c("uav") + c("recon")); setStat("s-mis", c("missile")); setStat("s-bal", c("ballistic")); setStat("s-kab", c("kab"));
   const near = view.find(o => o.dist != null && !o.advisory && !isDead(o)); roll($("s-near"), near ? Math.round(near.dist) : "—"); $("gauge").style.setProperty("--p", near ? Math.round(Math.max(.03, 1 - near.dist / 800) * 100) + "%" : "0%");
   const n = view.filter(o => !isDead(o)).length;
-  $("peek-l").innerHTML = curTab !== "teraz" ? TAB_N[curTab] : near ? "Najbliżej Polski" : (live.haveData || mode === "hist") ? "Brak obiektów z pozycją" : "Czekam na dane…";
-  $("peek-r").textContent = n ? n + " w powietrzu" : ""
+  $("peek-l").innerHTML = curTab !== "teraz" ? TAB_N[curTab] : near ? "W powietrzu" : (live.haveData || mode === "hist") ? "Brak obiektów z pozycją" : "Czekam na dane…";
+  $("peek-r").textContent = n && curTab === "teraz" ? `${n} ${obiektow(n)}` : ""
 }
 
 /* ---------- alarmy ---------- */
@@ -997,9 +1007,11 @@ $("zones").onclick = e => { const b = e.target.closest("[data-i]"); if (!b) retu
 
 const inArea = (p, g) => Array.isArray(g[0][0]) ? g.some(r => inRing(p, r)) : inRing(p, g);
 function answerFor(p, act, stale) {
-  const t = [p.lat, p.lon], i = wojAt(t), z = zoneList.find(x => x.i === i), rcb = z && z.rcb ? !z.g || z.g.some(g => inArea(t, g)) ? "in" : "part" : null;
+  const t = [p.lat, p.lon], i = wojAt(t), z = zoneList.find(x => x.i === i);
+  // odległość od najbliższego obszaru z alertem, także w sąsiednim województwie
+  const rd = Math.min(1e9, ...zoneList.filter(x => x.rcb).flatMap(x => x.g || [WOJ_G[x.i]]).map(g => inArea(t, g) ? 0 : SNL.edgeKm(t, g))), rcb = rd < 1e9 ? SNL.rcbPlace(rd, !!(z && z.rcb)) : null;
   const near = act.map(o => ({ n: TM(o.type).n, d: km(t, o.pos) })).sort((a, b) => a.d - b.d)[0], inc = act.map(o => ({ n: TM(o.type).n, t: etaTo(o, t) })).filter(x => x.t).sort((a, b) => a.t - b.t)[0];
-  return SNL.placeAnswer({ n: p.n, rcb, near, inc: inc && { n: inc.n, ms: inc.t - Date.now() }, zone: z && !z.rcb ? z.why : null, stale })
+  return SNL.placeAnswer({ n: p.n, rcb, rcbKm: rd, near, inc: inc && { n: inc.n, ms: inc.t - Date.now() }, zone: z && !z.rcb ? z.why : null, stale })
 }
 function evalLevel() {
   showFresh();
@@ -1566,7 +1578,7 @@ map.on("moveend zoomend resize", drawHeat);
 $("heat-on").checked = heatOn; $("heat-on").onchange = e => { heatOn = e.target.checked; store.set("heatOn", heatOn); if (heatOn && !stats) loadStats(); drawHeat() };
 
 /* ---------- samoloty wojskowe (ADS-B) ---------- */
-const JETS = { tank: pic("tank"), isr: pic("awacs"), cargo: pic("cargo"), fight: pic("fight"), heli: pic("heli") + '<g class="rotor"><path fill="#1b1147" d="M31 0h2v44h-2zM10 21h44v2H10z"/></g>' };
+const JETS = { tank: flat("plane"), cargo: flat("plane"), isr: flat("plane", '<circle fill="currentColor" stroke="var(--c,#1b1147)" stroke-width="2.5" cx="32" cy="41" r="8"/>'), fight: flat("mig31k"), heli: flat("heli", '<g class="rotor"><path stroke="currentColor" stroke-width="3.500" stroke-linecap="round" d="M14 7l36 36M50 7 14 43"/></g>') };
 const JET = k => `<svg viewBox="0 0 64 64">${JETS[k] || JETS.cargo}</svg>`;
 const MIL_KIND = [[/^(K35R|KC35|KC46|K46|A332|MRTT|A3ST|KC10|DC10|KC30)/, "tankowiec", "#4f9dff", "tank"], [/^(E3TF|E3CF|E6|E7|E737|RC35|R135|E8|GLF5|P8|P3|RQ4|Q4|MQ9|CL60|RQ1|B350|PC12|SIRA)/, "rozpoznanie", "#b77bff", "isr"],
   [/^(C17|C5M|C130|C30J|A400|C295|C27J|CN35|AN|IL76|A124|B762)/, "transport", "#2ec4b6", "cargo"], [/^(F|EUFI|TYPH|RFAL|GRIP|JAS|HAWK|M346|L39|T38)/, "myśliwiec / szkolny", "#ff8a3d", "fight"], [/^(H60|UH|CH47|NH90|EC|AS|H64|AH|MI)/, "śmigłowiec", "#ffd166", "heli"]];
@@ -1862,9 +1874,9 @@ for (const b of document.querySelectorAll("[data-film]")) b.onclick = openFilm;
 
 /* ---------- zakładki panelu ---------- */
 let curTab = store.get("tab", "teraz"); if (curTab === "schrony") curTab = "miejsca";
-const TAB_N = { teraz: "Najbliżej Polski", polska: "Polska", miejsca: "Moje miejsca", kom: "Alerty", hist: "Historia", ust: "Ustawienia" };
+const TAB_N = { teraz: "W powietrzu", polska: "Polska", miejsca: "Moje miejsca", kom: "Alerty", hist: "Historia", ust: "Ustawienia" };
 function setTab(t, save = true) {
-  $("peek-l").textContent = TAB_N[t] || "";
+  $("peek-l").textContent = TAB_N[t] || ""; if (t !== "teraz") $("peek-r").textContent = "";
   curTab = t; if (save) store.set("tab", t);
   for (const b of document.querySelectorAll("#tabs button")) b.setAttribute("aria-selected", b.dataset.t === t);
   for (const sec of document.querySelectorAll(".sec[data-tab]")) sec.classList.toggle("on", sec.dataset.tab === t);
@@ -1893,8 +1905,6 @@ for (const nav of [$("tabs"), $("bnav")]) {
 const statsBox = document.querySelector(".stats"), listSec = $("list").closest(".sec");
 function placeStats() { if (mobile()) { if (statsBox.parentElement !== listSec) listSec.prepend(statsBox) } else if (statsBox.parentElement === listSec) $("gauge").before(statsBox) }
 placeStats(); addEventListener("resize", placeStats);
-function setTimeline(on) { document.documentElement.classList.toggle("tl", on); $("tl-btn").setAttribute("aria-pressed", on); if (on) { setSheet("peek"); toggleLay(false); drawTrack() } else goLive(); setTimeout(layoutMap, 0) }
-$("tl-btn").onclick = () => setTimeline(!document.documentElement.classList.contains("tl"));
 let drag = null;
 grab.addEventListener("pointerdown", e => { if (!mobile()) return; const r = side.getBoundingClientRect(); drag = { y0: e.clientY, off0: r.top - (innerHeight - r.height), moved: false }; side.classList.add("drag"); grab.setPointerCapture(e.pointerId) });
 grab.addEventListener("pointermove", e => {

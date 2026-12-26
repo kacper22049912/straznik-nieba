@@ -59,4 +59,6 @@ Granice województw: GUGiK (PRG) przez [ppatrzyk/polska-geojson](https://github.
 
 ## Modele 3D i ikony
 
+Ikony na mapie i w listach to płaskie sylwetki SVG zapisane w `site/app.js` (`SHAPE`). Obrazy z modeli (`site/icons/t`) służą tylko jako zapas dla widoku 3D.
+
 Źródła są w `tools/modele` (Python + `bpy`, czyli Blender). `build.py nazwa export` i `pack.py` tworzą `site/models/*.bin`, a `icons.py nazwa:top` lub `nazwa:3d` i `post.py` tworzą `site/icons/t/*.webp`. Kształt Shaheda-136 wzorowany na rysunku z Wikimedia Commons (Shahed-136-350-250draw.svg, CC BY 4.0).
