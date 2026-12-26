@@ -65,15 +65,16 @@ export async function fetchRcb(prev) {
   const list = parseList(await r.text()).slice(0, 6);
   const old = new Map((prev && prev.items || []).map(i => [i.id, i]));
   const today = new Date().toISOString().slice(0, 10), yesterday = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
-  let fetched = 0; const items = [];
+  let fetched = 0, bad = ""; const items = [];
   for (const it of list) {
     const o = old.get(it.id);
     // treść pobieramy dla nowych wpisów oraz ponownie dla dzisiejszych/wczorajszych (dopisywane są aktualizacje)
     if ((!o || it.date === today || it.date === yesterday) && fetched < 3) {
-      try { const d = await fetch(it.url, { headers: { "User-Agent": UA, Accept: "text/html" } }); if (d.ok) { it.updates = parseDetail(await d.text()); fetched++ } } catch (e) { }
+      try { const d = await fetch(it.url, { headers: { "User-Agent": UA, Accept: "text/html" } }); if (!d.ok) throw new Error("gov.pl HTTP " + d.status); it.updates = parseDetail(await d.text()); fetched++ } catch (e) { if (it.date === today) bad = String(e.message || e) }
     }
     if (!it.updates) it.updates = o ? o.updates : [];
     items.push(it);
   }
-  return { t: Date.now(), items };
+  // bez treści dzisiejszego wpisu to nie jest świeże sprawdzenie: zostaje poprzednia godzina
+  return { t: bad ? prev && prev.t || 0 : Date.now(), items, ...(bad ? { bad } : {}) };
 }

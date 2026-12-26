@@ -169,7 +169,7 @@
   function info() {
     const o = cur.o, a = cur.mil, kmh = cur.speed ? Math.round(cur.speed) + " km/h" : "—", hd = cur.hdg == null ? "—" : Math.round(cur.hdg) + "° " + dirName(cur.hdg);
     $("v3n").textContent = cur.n; setHTML($("v3p"), gone ? "Obiekt zniknął z monitoringu" : o ? `${esc(cur.p)}${o.state ? ` · ${actOf(o)[2]}` : ""}` : esc(cur.p));
-    const E = o && o.eta || {}, L = o ? [["Do granicy", o.inPL ? "nad Polską" : Math.round(o.dist) + " km"], ["Prędkość", kmh], ["Kurs", hd], E.pl ? ["Dolot do granicy", `<i data-eta="${E.pl}" style="font-style:normal">${fmtEta(E.pl)}</i>`] : ["Dane", o.updatedAt ? fmtAgo(o.updatedAt) : "—"]]
+    const E = o && o.eta || {}, L = o ? [["Do granicy", o.inPL ? "nad Polską" : Math.round(o.dist) + " km"], ["Prędkość", kmh], ["Kurs", hd], E.pl ? ["Dolot", `<i data-eta="${E.pl}" style="font-style:normal">${fmtEta(E.pl)}</i>`] : ["Dane", o.updatedAt ? fmtAgo(o.updatedAt) : "—"]]
       : [["Wysokość", a.alt != null ? Math.round(a.alt * .3048).toLocaleString("pl-PL") + " m" : "—"], ["Prędkość", kmh], ["Kurs", hd], ["Rejestracja", esc(a.r || "—")]];
     setHTML($("v3k"), L.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join(""));
     const ph = a && a.ph && a.ph.src; $("v3ph").hidden = !ph; if (ph) { $("v3ph").href = a.ph.link || "https://www.planespotters.net/"; setHTML($("v3ph"), `<img src="${esc(a.ph.src)}" alt="" referrerpolicy="no-referrer"><span>Zdjęcie: ${esc(a.ph.by || "")}, Planespotters.net</span>`) }

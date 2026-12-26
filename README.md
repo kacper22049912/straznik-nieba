@@ -35,6 +35,10 @@ Cloudflare buduje i wdraża workera z tego repozytorium przy każdym pushu na `m
 
 Lokalnie: `npm install`, potem `npm run dev`.
 
+## Testy
+
+`npm test` sprawdza obliczenia, od których zależą ostrzeżenia (czas dolotu, wiek danych, odczyt alertów RCB, wybór powiadomień), i czy strona jest kompletna. Wrangler uruchamia testy sam przed każdym wdrożeniem (`[build]` w `wrangler.toml`): gdy któryś nie przejdzie, nowa wersja nie trafia na stronę i działa poprzednia. Wspólne obliczenia strony i serwera są w `site/logic.js`.
+
 ## Źródła danych i ikon
 
 - Zagrożenia, alarmy i wiadomości z kanałów: [NEPTUN](https://neptun.in.ua/)

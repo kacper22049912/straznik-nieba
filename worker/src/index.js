@@ -10,6 +10,7 @@ import { translateMessages } from "./translate.js";
 import { aggregateRows, addIncidents, readStats } from "./stats.js";
 import { fetchMil, attachPhotos } from "./mil.js";
 import { plPlace, plRegion } from "./plnames.js";
+import "../../site/logic.js";   // wspólne obliczenia strony i serwera (SNL)
 
 const API = "https://neptun.in.ua";
 const UA = "StraznikNieba/1.0 (+https://kacper22049912.github.io/straznik-nieba/)";
@@ -102,7 +103,7 @@ export function pushThreat(facts, prefs) {
   const L = facts.map(f => ({ f, r: rank(f) })).filter(x => x.r).sort((a, b) => b.r - a.r || a.f.dist - b.f.dist); if (!L.length) return null;
   const top = L[0].r, f = L[0].f, G = L.filter(x => x.r === top), n = G.reduce((s, x) => s + (x.f.x.count > 1 ? x.f.x.count : 1), 0);
   const name = TYPE_PL[f.x.type] || TYPE_PL.unknown, what = n > 1 ? `Obiekty: ${n}` : name, near = `${plPlace(f.x)}, ${Math.round(f.dist)} km od granicy`;
-  const eta = f.speed > 50 && f.toPL && !f.inPL ? `, ok. ${Math.max(1, Math.round(f.dist / f.speed * 60))} min lotu` : "";
+  const eta = f.speed > 50 && f.toPL && !f.inPL ? `, dolot ${SNL.etaText(f.dist / f.speed * 3600e3)}` : "";
   const msg = top === 4 ? { title: `🚨 ${what} nad Polską`, body: `Okolice m. ${nearestCity(f.pos)}. Słuchaj komunikatów RCB.` }
     : top === 1 ? { title: `${what} z kursem na Polskę`, body: `Najbliżej: ${near}${eta}.` }
     : { title: `⚠️ ${what} blisko Polski`, body: `${n > 1 ? "Najbliżej: " + name.toLowerCase() + ", " : ""}${near}${eta}.` };
@@ -195,7 +196,7 @@ async function minuteWork(env, st) {
   const rcbOld = await kvGet(env, "rcb");
   if (minute % 2 === 0 || !rcbOld || now - rcbOld.t > 150000) {   // po nieudanym pobraniu ponawiamy co minutę
     try {
-      const prev = rcbOld, rcb = await fetchRcb(prev); await kvPut(env, "rcb", rcb).run();
+      const prev = rcbOld, rcb = await fetchRcb(prev); await kvPut(env, "rcb", rcb).run(); if (rcb.bad) await kvPut(env, "rcb_err", { t: now, error: rcb.bad }).run();
       const today = new Date().toISOString().slice(0, 10);
       for (const it of rcb.items) {
         if (it.date !== today || !it.updates.length) continue;

@@ -4,6 +4,10 @@ main = "worker/src/index.js"
 compatibility_date = "2025-10-01"
 workers_dev = true
 
+# testy przed wdrożeniem: gdy któryś nie przejdzie, wdrożenie się nie odbywa i działa poprzednia wersja
+[build]
+command = "npm test"
+
 # pliki strony: index.html, app.js, sw.js, ikony, granice
 [assets]
 directory = "./site"

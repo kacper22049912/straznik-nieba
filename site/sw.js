@@ -4,8 +4,8 @@
    - pamięć podręczna pozwala otworzyć aplikację bez sieci (dane i tak wymagają internetu). */
 importScripts("config.js");
 const WORKER = ((self.SN_CONFIG || {}).worker || "").replace(/\/+$/, "");
-const CACHE = "sn-v25";
-const SHELL = ["./", "index.html", "app.js", "view3d.js", "pow.json", "geo.js", "mapx.js", "ua.js", "leaflet.css", "ui.css", "config.js", "manifest.webmanifest", "icons/icon-192.png", "icons/badge.png", ...["uav", "recon", "missile", "ballistic", "kab", "mig31k"].map(k => `icons/t/${k}.webp`), "models/uav.bin"];
+const CACHE = "sn-v26";
+const SHELL = ["./", "index.html", "logic.js", "app.js", "view3d.js", "pow.json", "geo.js", "mapx.js", "ua.js", "leaflet.css", "ui.css", "config.js", "manifest.webmanifest", "icons/icon-192.png", "icons/badge.png", ...["uav", "recon", "missile", "ballistic", "kab", "mig31k"].map(k => `icons/t/${k}.webp`), "models/uav.bin"];
 
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {})); self.skipWaiting() });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())) });
@@ -28,13 +28,16 @@ self.addEventListener("push", e => {
     } catch (err) { }
     if (!msgs.length) msgs = [{ title: "Strażnik Nieba", body: "Nowe ostrzeżenie. Otwórz aplikację, aby zobaczyć szczegóły.", tag: "sn", level: 1 }];
     if (msgs.length > 4) { const rest = msgs.length - 3; msgs = msgs.slice(0, 3).concat([{ title: `Strażnik Nieba: jeszcze ${rest} ostrzeżeń`, body: "Otwórz aplikację, aby zobaczyć wszystkie.", tag: "sn-more", level: 1 }]) }
+    let error = "";
     for (const m of msgs) {
       await self.registration.showNotification(m.title, {
         body: m.body, tag: m.tag || "sn", renotify: true, icon: "icons/icon-192.png", badge: "icons/badge.png",
         requireInteraction: m.level >= 2, silent: m.level === 0, ...(m.level ? { vibrate: m.level >= 2 ? [500, 150, 500, 150, 900] : [250, 100, 250] } : {}),
         data: { url: "./" }
-      });
+      }).catch(err => { error = String(err.message || err) });
     }
+    // potwierdzenie dla otwartej aplikacji (test w ustawieniach)
+    for (const c of await self.clients.matchAll({ type: "window", includeUncontrolled: true })) c.postMessage({ type: "push", tags: msgs.map(m => m.tag), error });
   })());
 });
 self.addEventListener("notificationclick", e => {

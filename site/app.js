@@ -50,7 +50,7 @@ const PAL_L = { land: "#f2effc", ua: "#dfd8f8", line: "#c3b9e8", lineX: "#8f80d2
 const pal = () => isDark() || mapStyle === "sat" ? PAL : PAL_L, P = pal;
 const icon = (t, rot) => `<svg viewBox="0 0 64 64"${rot != null && SVG[t] && t !== "unknown" ? ` style="transform:rotate(${Math.round(rot)}deg)"` : ""}>${SVG[t] || SVG.unknown}</svg>`;
 $("legend-rows").innerHTML = '<div><span class="act ok">✓</span>Aktywny, potwierdzony</div><div><span class="act un">?</span>Aktywny, niepewny</div><div><i class="zk l2"></i>Strefa zagrożona w Polsce</div><div><i class="zk l1"></i>Obiekt leci w stronę strefy</div>' + Object.entries(TYPES).map(([k, m]) => `<div><span class="bdg" style="${CS(m)}">${icon(k)}</span>${m.n}</div>`).join("");
-setTimeout(() => { $("legend-rows").innerHTML += ["missile", "drone", "explosion", "debris"].map(k => `<div><span style="color:${INC[k].c}">${incIcon(k)}</span>W Polsce: ${INC[k].n.toLowerCase()}</div>`).join("") + `<div><span class="bdg" style="--c:#4f9dff">${JET("tank")}</span>Samolot wojskowy (ADS-B)</div>` }, 0);
+setTimeout(() => { $("legend-rows").innerHTML += ["missile", "drone", "explosion", "debris"].map(k => `<div><span style="color:${INC[k].c}">${incIcon(k)}</span>W Polsce: ${INC[k].n.toLowerCase()}</div>`).join("") + `<div id="lg-mil" hidden><span class="bdg" style="--c:#4f9dff">${JET("tank")}</span>Samolot wojskowy (ADS-B)</div>` }, 0);
 
 /* ---------- mapa ---------- */
 let zooming = false, zanim = false;
@@ -110,11 +110,12 @@ let laterT = 0, laterAt = 0;
 function later() { if (laterT) return; laterAt = performance.now(); const go = () => { if (busy() && performance.now() - laterAt < 4000) { laterT = setTimeout(go, 150); return } laterT = 0; if (live.haveData && mode === "live") recompute() }; laterT = setTimeout(go, 150) }
 const HOME = () => mobile() ? [[48.4, 14.1], [54.9, 30.8]] : [[45.4, 13.9], [55, 38.5]];
 const cssPx = n => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(n)) || 0;
-const homePad = () => ({ paddingTopLeft: [mobile() ? 0 : 14, (cssPx("--hud-b") || 100) + (mobile() ? 4 : -10)], paddingBottomRight: [mobile() ? 0 : cssPx("--panel") + 76, mobile() ? cssPx("--peek") + cssPx("--tl") + 58 : 80] });
+const botPx = () => cssPx("--nav") + cssPx("--tl") + 20;   // telefon: menu i ewentualnie oś czasu
+const homePad = () => ({ paddingTopLeft: [mobile() ? 0 : 14, (cssPx("--hud-b") || 100) + (mobile() ? 4 : -10)], paddingBottomRight: [mobile() ? 0 : cssPx("--panel") + 76, mobile() ? botPx() + 14 : 80] });
 let userMoved = false; const cam = { id: null, hold: 0 };
 // wysokość górnego paska: baner i dopasowanie mapy zaczynają się pod nim
 function measureHud() {   // offset*, a nie getBoundingClientRect: animacja wejścia nie zaburza pomiaru
-  const t = document.querySelector(".hud.top"), s = document.querySelector(".stats"); if (t) document.documentElement.style.setProperty("--hud-b", t.offsetTop + Math.max(t.offsetHeight, s.offsetTop + s.offsetHeight) + "px")
+  const t = document.querySelector(".hud.top"), s = document.querySelector(".stats"); if (t) document.documentElement.style.setProperty("--hud-b", t.offsetTop + (s.parentElement === t ? Math.max(t.offsetHeight, s.offsetTop + s.offsetHeight) : t.offsetHeight) + "px")
 }
 const refit = () => { measureHud(); if (!userMoved && !cam.id) map.fitBounds(HOME(), { ...homePad(), animate: false }) };
 measureHud(); new ResizeObserver(() => performance.now() < 5000 ? refit() : measureHud()).observe(document.querySelector(".hud.top")); map.on("resize", () => setTimeout(refit, 60));
@@ -482,12 +483,9 @@ function etaFor(o) {
   for (const k of ["pl", "me"]) { if (r[k] > now + H) delete r[k]; else if (r[k] && p[k] && Math.abs(r[k] - p[k]) < 25000) r[k] = p[k] }
   etaPrev.set(o.id, r); return r
 }
-function fmtEta(t) {
-  const s = Math.max(0, Math.round((t - Date.now()) / 1000)), mm = String(Math.floor(s % 3600 / 60)), ss = String(s % 60).padStart(2, "0");
-  return s >= 3600 ? Math.floor(s / 3600) + ":" + mm.padStart(2, "0") + ":" + ss : mm + ":" + ss
-}
-function tickEta() { const now = Date.now(); for (const el of document.querySelectorAll("[data-eta]")) { const t = +el.dataset.eta; if (!t) continue; el.textContent = t - now <= 0 ? "teraz" : fmtEta(t); el.classList.toggle("soon", t - now < 10 * 60e3) } }
-setInterval(() => { if (!document.hidden) tickEta() }, 1000);
+const fmtEta = t => SNL.etaText(t - Date.now());
+function tickEta() { const now = Date.now(); for (const el of document.querySelectorAll("[data-eta]")) { const t = +el.dataset.eta; if (!t) continue; const x = fmtEta(t); if (el.textContent !== x) el.textContent = x; el.classList.toggle("soon", t - now < 10 * 60e3) } }
+setInterval(() => { if (!document.hidden) tickEta() }, 5000);
 const etaMain = o => o.eta && (o.eta.me ? { t: o.eta.me, k: "me" } : o.eta.pl ? { t: o.eta.pl, k: "pl" } : null);
 function sourceThreats() { return mode === "hist" ? histThreatsAt(histTime) : [...live.threats.values()] }
 function recompute() {
@@ -509,7 +507,7 @@ function recompute() {
   }
   view.sort((a, b) => (a.dist ?? 1e9) - (b.dist ?? 1e9));
   if (selected && !view.some(o => o.id === selected)) select(null, true);
-  renderMarkers(); renderStats(); if (!scrub) { renderList(); renderMini(); renderDetail() } evalLevel();
+  renderMarkers(); renderStats(); if (!scrub) { renderList(); renderDetail() } evalLevel();
 }
 const fmtAgo = iso => { const s = ((mode === "hist" ? histTime : Date.now()) - Date.parse(iso)) / 1000; if (!isFinite(s)) return ""; if (s < 60) return "przed chwilą"; if (s < 3600) return Math.round(s / 60) + " min temu"; return Math.round(s / 3600) + " godz. temu" };
 const OBL_PL = { "Вінницька": "winnicki", "Волинська": "wołyński", "Дніпропетровська": "dniepropetrowski", "Донецька": "doniecki", "Житомирська": "żytomierski", "Закарпатська": "zakarpacki", "Запорізька": "zaporoski", "Івано-Франківська": "iwanofrankiwski", "Київська": "kijowski", "Кіровоградська": "kirowohradzki", "Луганська": "ługański", "Львівська": "lwowski", "Миколаївська": "mikołajowski", "Одеська": "odeski", "Полтавська": "połtawski", "Рівненська": "rówieński", "Сумська": "sumski", "Тернопільська": "tarnopolski", "Харківська": "charkowski", "Херсонська": "chersoński", "Хмельницька": "chmielnicki", "Черкаська": "czerkaski", "Чернівецька": "czerniowiecki", "Чернігівська": "czernihowski" };
@@ -575,7 +573,7 @@ function setFilter(k) {
   flt = flt === k ? null : k;
   for (const b of document.querySelectorAll("[data-flt]")) b.setAttribute("aria-pressed", b.dataset.flt === flt);
   $("flt-x").hidden = !flt; if (flt) $("flt-x").textContent = `Tylko ${FLT_N[flt]} ✕`;
-  renderMarkers(); renderList(); renderMini()
+  renderMarkers(); renderList()
 }
 for (const b of document.querySelectorAll("[data-flt]")) b.onclick = () => setFilter(b.dataset.flt);
 $("flt-x").onclick = () => setFilter(flt);
@@ -603,31 +601,24 @@ function reachCities(o) {
   const mx = reachMin(o)[2]; return [...CITIES, ...FOREIGN].filter(c => c[0] !== "Krym").map(c => { const t = [c[1], c[2]], d = km(o.pos, t); return { n: c[0], m: d / o.speed * 60, a: Math.abs(((bearingOf(o.pos, t) - o.hdg) % 360 + 540) % 360 - 180) } }).filter(x => x.a <= 25 && x.m <= mx && x.m >= 1).sort((a, b) => a.m - b.m).slice(0, 5)
 }
 function drawReach(o, here, col) {
-  if (!canReach(o)) return; const T = reachMin(o);
+  if (!canReach(o)) return; const T = reachMin(o), used = [[here.x - 34, here.y - 26, here.x + 34, here.y + 26], ...taken];
   T.slice().reverse().forEach((m, i) => {
     const d = o.speed * m / 60, P = []; for (let a = -25; a <= 25; a += 5) P.push(map.latLngToContainerPoint(move(o.pos, o.hdg + a, d)));
     cx.beginPath(); cx.moveTo(here.x, here.y); for (const p of P) cx.lineTo(p.x, p.y); cx.closePath(); cx.fillStyle = col; cx.globalAlpha = .13; cx.fill();
     cx.beginPath(); P.forEach((p, k) => k ? cx.lineTo(p.x, p.y) : cx.moveTo(p.x, p.y)); cx.strokeStyle = pal().flow; cx.globalAlpha = .75; cx.lineWidth = 1.5; cx.stroke(); cx.globalAlpha = 1;
-    const e = P[P.length - 1], w = `${m} min`; cx.font = "700 12px 'Onest',sans-serif"; const tw = cx.measureText(w).width; cx.fillStyle = "#1b1147"; cx.beginPath(); cx.roundRect ? cx.roundRect(e.x - tw / 2 - 7, e.y - 10, tw + 14, 20, 10) : cx.rect(e.x - tw / 2 - 7, e.y - 10, tw + 14, 20); cx.fill(); cx.fillStyle = "#fff"; cx.fillText(w, e.x - tw / 2, e.y + 4)
+    const e = P[P.length - 1], w = `do ${m} min`; cx.font = "700 12px 'Onest',sans-serif"; const tw = cx.measureText(w).width, q = [e.x - tw / 2 - 10, e.y - 13, e.x + tw / 2 + 10, e.y + 13]; if (used.some(u => q[0] < u[2] && q[2] > u[0] && q[1] < u[3] && q[3] > u[1])) return; used.push(q); cx.fillStyle = "#1b1147"; cx.beginPath(); cx.roundRect ? cx.roundRect(e.x - tw / 2 - 7, e.y - 10, tw + 14, 20, 10) : cx.rect(e.x - tw / 2 - 7, e.y - 10, tw + 14, 20); cx.fill(); cx.fillStyle = "#fff"; cx.fillText(w, e.x - tw / 2, e.y + 4)
   })
 }
 
-/* ---------- karty najbliższych obiektów nad dolnym menu (telefon) ---------- */
-function renderMini() {
-  const L = view.filter(o => !o.areaOnly && !o.advisory && !isDead(o) && shown(o)).slice(0, 8);
-  patchRows($("mini"), L.map(o => { const e = etaMain(o); return [o.id, `<button data-id="${esc(o.id)}" class="${isHot(o) ? "hot" : ""}" style="${CS(TM(o.type))}">${icon(o.type, o.hdg)}${actIcon(o)}<b>${o.inPL ? "nad Polską" : Math.round(o.dist) + " km"}</b><span>${e ? `dolot za <i data-eta="${e.t}">${fmtEta(e.t)}</i>` : esc(place(o)).split(",")[0]}</span></button>`] }), `<p>${live.haveData || mode === "hist" ? "Brak obiektów w powietrzu." : "Czekam na dane…"}</p>`)
-}
-$("mini").onclick = e => { const b = e.target.closest("button"); if (b) openObj(b.dataset.id) };
-
 /* ---------- czytelność: grupowanie nakładających się obiektów i podpisy bez kolizji ---------- */
-const grpLayer = L.layerGroup().addTo(map), grpMk = new Map(); let grouped = new Set(), groups = [];
+const grpLayer = L.layerGroup().addTo(map), grpMk = new Map(); let grouped = new Set(), groups = [], taken = [];
 function burst(ll, t) {
   const b = L.marker(ll, { interactive: false, keyboard: false, icon: L.divIcon({ className: "", html: `<div class="burst" style="--c:${TM(t).c}"><i></i><i></i></div>`, iconSize: [46, 46], iconAnchor: [23, 23] }) }).addTo(map);
   setTimeout(() => map.removeLayer(b), 1300)
 }
 const obiektow = n => n === 1 ? "obiekt" : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? "obiekty" : "obiektów";
 // wolna od paneli część mapy, w pikselach kontenera
-function freeRect() { const s = map.getSize(), m = mobile(); return { x0: 8, y0: m ? cssPx("--hud-b") : 8, x1: s.x - (m ? 8 : cssPx("--panel") + 8), y1: s.y - (m ? cssPx("--peek") + cssPx("--tl") + 14 : cssPx("--bottom")) } }
+function freeRect() { const s = map.getSize(), m = mobile(); return { x0: 8, y0: m ? cssPx("--hud-b") : 8, x1: s.x - (m ? 8 : cssPx("--panel") + 8), y1: s.y - (m ? botPx() : cssPx("--bottom")) } }
 function layoutMap() {
   if (zooming) return;
   const z = map.getZoom(), low = z < 6.25, d = low ? 32 : 38, items = [];
@@ -658,17 +649,21 @@ function layoutMap() {
   for (const [k, mk] of grpMk) if (!live2.has(k)) { grpLayer.removeLayer(mk); grpMk.delete(k) }
   const rd = low ? 15 : 19; for (const m of solo) rects.push([m.x - rd, m.y - rd, m.x + rd, m.y + rd]);
   const planes = []; if (milOn) for (const mk of milMk.values()) { const p = map.latLngToContainerPoint(mk.getLatLng()); planes.push([mk, p]); rects.push([p.x - 15, p.y - 15, p.x + 15, p.y + 15]) }
+  // znaki stref i własne miejsca mają pierwszeństwo przed nazwami miast
+  zoneLayer.eachLayer(l => { if (l.getLatLng) { const p = map.latLngToContainerPoint(l.getLatLng()); rects.push([p.x - 15, p.y - 15, p.x + 15, p.y + 15]) } });
+  if (map.hasLayer(plcLayer)) plcLayer.eachLayer(l => { const p = map.latLngToContainerPoint(l.getLatLng()), e = l.getElement(); rects.push([p.x - 11, p.y - 11, p.x + (e && e.firstElementChild ? e.firstElementChild.offsetWidth : 60) + 4, p.y + 11]) });
   // 2. podpisy obiektów: najpierw wybrany i groźne; prawa strona, potem lewa, inaczej bez podpisu
   for (const m of items) { const el = markers.get(m.o.id).getElement()?.firstElementChild; m.el = el; if (!el) continue; const g = grouped.has(m.o.id); el.classList.toggle("ing", g); el.style.translate = m.dx || m.dy ? `${m.dx}px ${m.dy}px` : "" }
   solo.sort((a, b) => (b.o.id === selected) - (a.o.id === selected) || b.hot - a.hot || a.o.dist - b.o.dist);
   for (const m of solo) {
     if (!m.el) continue; const must = m.o.id === selected || m.hot, eta = must && !m.el.querySelector(".eta").hidden;
     if (low && !must) { m.el.classList.add("nolb"); continue }
-    const w = Math.max((m.el.querySelector("em").textContent.length) * 7.6 + 24, eta ? 128 : 0), hh = eta ? 44 : 14, R1 = [m.x + rd, m.y - 14, m.x + rd + w, m.y + hh], L1 = [m.x - rd - w, m.y - 14, m.x - rd, m.y + hh];
-    const right = !hit(R1), left = !right && !hit(L1); m.el.classList.toggle("lbl", left); m.el.classList.toggle("nolb", !right && !left && m.o.id !== selected);
+    const w = Math.max((m.el.querySelector("em").textContent.length) * 7.6 + 24, eta ? 205 : 0), hh = eta ? 44 : 14, R1 = [m.x + rd, m.y - 14, m.x + rd + w, m.y + hh], L1 = [m.x - rd - w, m.y - 14, m.x - rd, m.y + hh];
+    const X = map.getSize().x - (mobile() ? 0 : cssPx("--panel")), inR = R1[2] <= X, inL = L1[0] >= 0, okR = !hit(R1), okL = !hit(L1), left = okL && inL && !(okR && inR) || okL && !okR, right = okR && !left; m.el.classList.toggle("lbl", left); m.el.classList.toggle("nolb", !right && !left && m.o.id !== selected);
     if (right || left) rects.push(right ? R1 : L1)
   }
   for (const [mk, p] of planes) { const e = mk.getElement()?.querySelector("em"); if (!e) continue; const q = [p.x + 16, p.y - 13, p.x + 22 + e.textContent.length * 7.4 + 14, p.y + 13], ok = !low && !hit(q); e.classList.toggle("hid", !ok); if (ok) rects.push(q) }
+  taken = rects.slice();   // podpisy zasięgu omijają obiekty i ich etykiety
   // 3. nazwy miast i państw ustępują obiektom i sobie nawzajem
   for (const b of baseLabels) {
     const el = b.mk.getElement()?.firstElementChild; if (!el) continue; const p = map.latLngToContainerPoint(b.mk.getLatLng());
@@ -797,7 +792,7 @@ function renderDetail() {
     ${o.state ? `<div class="chips"><span class="chip" style="border-color:${o.state.c};background:color-mix(in srgb,${o.state.c} 16%,transparent);color:var(--fg)">${actIcon(o)}${actOf(o)[2][0].toUpperCase() + actOf(o)[2].slice(1)}${o.updatedAt ? ", dane " + fmtAgo(o.updatedAt) : ""}</span></div>` : ""}
     ${o.chain && o.chain.killed ? `<p class="note">Kanał ${esc(o.chain.killed.ch)} (${hm(o.chain.killed.t)}): „${esc(String(o.chain.killed.text).slice(0, 160))}”</p>` : ""}
     ${conf != null ? `<div style="display:grid;gap:4px"><span class="note">Pewność danych: ${{ 33: "niska", 66: "średnia", 100: "wysoka" }[conf]}</span><div class="conf"><i style="width:${conf}%"></i></div></div>` : ""}
-    ${canReach(o) ? (L => `<div class="reach"><b>Gdzie może dolecieć w ${reachMin(o)[2]} min</b>${L.length ? `<ul>${L.map(x => `<li>${x.n}<span>ok. ${Math.max(1, Math.round(x.m))} min</span></li>`).join("")}</ul>` : "<p>Na tym kursie nie ma większych miast.</p>"}<p>Liczone z obecnej prędkości i kursu. Obiekt może skręcić.</p></div>`)(reachCities(o)) : ""}
+    ${canReach(o) ? (L => `<div class="reach"><b>Gdzie może dolecieć w ${reachMin(o)[2]} min</b>${L.length ? `<ul>${L.map(x => `<li>${x.n}<span>${SNL.etaText(x.m * 60000)}</span></li>`).join("")}</ul>` : "<p>Na tym kursie nie ma większych miast.</p>"}<p>Liczone z obecnej prędkości i kursu. Obiekt może skręcić.</p></div>`)(reachCities(o)) : ""}
     <p class="note">${esc(plExplain(o))}</p>
     ${o.areaOnly ? '<p class="note">Źródła podały tylko obwód, bez miejscowości. Dlatego obiekt nie ma punktu na mapie.</p>' : ""}
     ${route && route.pts.length > 1 ? `<div class="row"><button class="btn" id="d-replay" ${replay ? "disabled" : ""}>${replay ? "Odtwarzanie lotu…" : "▶ Odtwórz cały lot"}</button><span class="note">${route.pts.length} punktów, od ${hm(route.pts[0][0])}</span></div>` : '<p class="note">Trasa pojawi się, gdy zbierze się więcej pozycji.</p>'}
@@ -978,7 +973,7 @@ function computeZones(act) {
     let i = -1, dist = o.dist; if (o.toPL) for (let k = Math.max(5, o.dist - 10); k < o.dist + 120 && i < 0; k += 8) { i = wojAt(move(o.pos, o.hdg, k)); dist = k }
     if (i < 0) { let m = 1e9; WOJ_G.forEach((g, j) => { for (let q = 0; q < g.length; q += 3) { const w = km(o.pos, g[q]); if (w < m) { m = w; i = j } } }); dist = m }
     const min = o.speed > 50 ? Math.max(1, Math.round(dist / o.speed * 60)) : null;
-    if (i >= 0) put(i, { l: min != null && min <= 15 && o.toPL ? 2 : 1, src: o.id, why: `${nm}, ${Math.round(o.dist)} km od granicy${min && o.toPL ? `, ok. ${min} min lotu` : ""}`, min })
+    if (i >= 0) put(i, { l: min != null && min <= 15 && o.toPL ? 2 : 1, src: o.id, why: `${nm}, ${Math.round(o.dist)} km od granicy${min && o.toPL ? `, dolot ${SNL.etaText(min * 60000)}` : ""}`, min })
   }
   return [...M.values()].sort((a, b) => b.l - a.l || (a.min ?? 99) - (b.min ?? 99))
 }
@@ -1000,26 +995,44 @@ function drawZones() {
 function openZones() { setTab("polska"); if (mobile() && side.dataset.s === "peek") setSheet("half") }
 $("zones").onclick = e => { const b = e.target.closest("[data-i]"); if (!b) return; userMoved = true; if (mobile()) setSheet("peek"); map.flyToBounds(L.latLngBounds(WOJ_G[+b.dataset.i]), { ...homePad(), maxZoom: 8, duration: .8 }) };
 
+const inArea = (p, g) => Array.isArray(g[0][0]) ? g.some(r => inRing(p, r)) : inRing(p, g);
+function answerFor(p, act, stale) {
+  const t = [p.lat, p.lon], i = wojAt(t), z = zoneList.find(x => x.i === i), rcb = z && z.rcb ? !z.g || z.g.some(g => inArea(t, g)) ? "in" : "part" : null;
+  const near = act.map(o => ({ n: TM(o.type).n, d: km(t, o.pos) })).sort((a, b) => a.d - b.d)[0], inc = act.map(o => ({ n: TM(o.type).n, t: etaTo(o, t) })).filter(x => x.t).sort((a, b) => a.t - b.t)[0];
+  return SNL.placeAnswer({ n: p.n, rcb, near, inc: inc && { n: inc.n, ms: inc.t - Date.now() }, zone: z && !z.rcb ? z.why : null, stale })
+}
 function evalLevel() {
+  showFresh();
   const act = view.filter(o => !o.areaOnly && !o.advisory && !isDead(o));
   zoneList = computeZones(act); drawZones();
   const inside = act.find(o => o.inPL), thrt = act.filter(o => dangerOf(o) === 1).sort((a, b) => a.dist - b.dist), close = thrt[0], rz = zoneList.find(z => z.rcb);
   const l = inside || zoneList.some(z => z.l === 2) ? 2 : close ? 1 : 0;
-  $("level").dataset.l = document.body.dataset.l = l;
+  document.body.dataset.l = l;
   const nr = act.find(o => o.dist != null), ready = live.haveData || mode === "hist";
-  if (ready || rz) {
-    $("level-t").textContent = inside ? `${TM(inside.type).n} nad Polską` : rz ? `Alert RCB: ${zoneList.filter(z => z.rcb).map(z => z.n).join(", ")}` : close ? `${TM(close.type).n} ${Math.round(close.dist)} km od granicy` : "Nad Polską spokojnie";
-    $("level-s").textContent = inside ? `Okolice m. ${nearestPLCity(inside.pos)}. Słuchaj komunikatów RCB.` : rz ? "Zagrożenie atakiem z powietrza. Znajdź bezpieczne miejsce." : close ? `Zagrożone: ${zoneList.map(z => z.n).slice(0, 3).join(", ") || place(close)}.` : nr ? `Najbliżej: ${TM(nr.type).n.toLowerCase()}, ${place(nr)}.` : "Brak obiektów w powietrzu."
+  const old = fresh.airOld || fresh.rcbOld, nat = !ready && !rz ? null
+    : inside ? { l: 2, t: `${TM(inside.type).n} nad Polską`, s: `Okolice m. ${nearestPLCity(inside.pos)}. Słuchaj komunikatów RCB.` }
+    : rz ? { l: 2, t: `Alert RCB: ${zoneList.filter(z => z.rcb).map(z => z.n).join(", ")}`, s: "Zagrożenie atakiem z powietrza. Znajdź bezpieczne miejsce." }
+    : close ? { l, t: `${TM(close.type).n} ${Math.round(close.dist)} km od granicy`, s: `Zagrożone: ${zoneList.map(z => z.n).slice(0, 3).join(", ") || place(close)}.` }
+    : old ? { l: 1, t: "Nie wiem, brak świeżych danych", s: "Sprawdź komunikaty RCB i lokalnych służb." }
+    : { l: 0, t: "Brak zagrożeń w danych", s: nr ? `Najbliżej Polski: ${TM(nr.type).n.toLowerCase()}, ${Math.round(nr.dist)} km.` : "Brak obiektów w powietrzu." };
+  if (nat) {
+    // odpowiedź dla miejsca użytkownika; przy kilku miejscach liczy się najbardziej zagrożone
+    const mine = [...(me ? [{ n: "Tu, gdzie jesteś", lat: me.lat, lon: me.lon }] : []), ...places].map(p => answerFor(p, act, old)).sort((a, b) => b.l - a.l)[0], r = mine || nat;
+    const s = !mine ? (nat.l || !mobile() ? nat.s : "Stuknij i podaj swoją miejscowość.") : mine.s || (nat.l ? `W Polsce: ${SNL.low(nat.t)}.` : nat.s);
+    if ($("level-t").textContent !== r.t) $("level-t").textContent = r.t; if ($("level-s").textContent !== s) $("level-s").textContent = s; $("level").dataset.l = $("top").dataset.l = r.l
   }
   tabBadges(); if (mode !== "live" || !live.haveData) return;
   warnAbout(act);
   if (lastLevel !== -1 && l > lastLevel) beep(l === 2 ? 5 : 2); lastLevel = l
 }
 
+$("level").onclick = () => { if (me || places.length) { if (zoneList.length) openZones(); else { setTab("miejsca"); if (mobile()) setSheet("half") } } else { setTab("miejsca"); if (mobile()) setSheet("half"); setTimeout(() => $("plc-q").focus({ preventScroll: true }), 420) } };
+$("level").onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click() } };
+
 /* ---------- dane na żywo ---------- */
 function setLive(state, text) { $("live").className = "live " + state; $("livetxt").textContent = text }
 function stamp(src) { $("src").textContent = `Źródło: ${src} · ${new Date().toLocaleTimeString("pl-PL")}` }
-function applySnapshot(list) { live.threats.clear(); for (const t of list || []) { live.threats.set(t.id, t); recordObs(t) } const first = !live.haveData; live.haveData = true; if (first) setTimeout(saveLocal, 3000); if (mode === "live") recompute() }
+function applySnapshot(list, at = Date.now()) { live.at = at; live.threats.clear(); for (const t of list || []) { live.threats.set(t.id, t); recordObs(t) } const first = !live.haveData; live.haveData = true; if (first) setTimeout(saveLocal, 3000); if (mode === "live") recompute() }
 function fetchJSON(url, ms = 12000) { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); return fetch(url, { signal: c.signal, cache: "no-store" }).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json() }).finally(() => clearTimeout(t)) }
 let source = "none", wsRetry = 0;
 function liveLabel() { if (mode === "live") setLive("on", source === "worker" ? "Na żywo z NEPTUN, przez serwer" : "Na żywo z NEPTUN") }
@@ -1030,6 +1043,7 @@ function startWS() {
     const to = setTimeout(() => { try { ws.close() } catch (e) { } fail() }, 8000);
     ws.onmessage = e => {
       let env; try { env = JSON.parse(e.data) } catch (_) { return }
+      live.at = Date.now();
       if (env.type === "snapshot") { clearTimeout(to); applySnapshot(env.data && env.data.threats); if (env.data && env.data.alerts) { live.alerts = env.data.alerts; if (mode === "live") refreshAlerts() } if (!done) { done = true; wsRetry = 0; res(true) } }
       else if (env.type === "upsert" && env.data && env.data.id) { live.threats.set(env.data.id, env.data); recordObs(env.data); later() }
       else if (env.type === "remove" && env.data) { live.threats.delete(env.data.id); later() }
@@ -1043,7 +1057,7 @@ function startWS() {
 let pollTimer = null;
 async function pollThreats() {
   try {
-    if (source === "worker") { const j = await fetchJSON(WORKER + "/api/live"); applySnapshot(j.threats); if (j.alerts) { live.alerts = j.alerts; if (mode === "live") refreshAlerts() } stamp("kopia z serwera, co 15 s") }
+    if (source === "worker") { const j = await fetchJSON(WORKER + "/api/live"); applySnapshot(j.threats, j.t || 0); if (j.alerts) { live.alerts = j.alerts; if (mode === "live") refreshAlerts() } stamp("kopia z serwera, co 15 s") }
     else { applySnapshot((await fetchJSON(API + "/api/v1/threats")).threats); stamp("NEPTUN, co 10 s") }
     liveLabel()
   } catch (e) { if (mode === "live") setLive("err", "Błąd pobierania, ponawiam") }
@@ -1084,7 +1098,22 @@ function renderRcb() {
   if (it.date === today && cur.text && (lv !== 2 || rcbActive) && (lv === 2 || Date.now() - new Date(`${it.date}T${cur.time || "00:00"}:00`) < 3 * 3600e3)) addEvent(lv, "Alert RCB" + (cur.time ? " (" + cur.time + ")" : ""), cur.text + (cur.voiv && cur.voiv.length ? " Woj.: " + cur.voiv.join(", ") + "." : ""), "rcb:" + it.id + ":" + lv + (cur.time || "0"));
   evalLevel(); tabBadges()
 }
-async function pollRcb() { if (!WORKER) { renderRcb(); return } try { rcbState = await fetchJSON(WORKER + "/api/rcb"); renderRcb() } catch (e) { } }
+async function pollRcb() { if (!WORKER) { renderRcb(); return } try { rcbState = await fetchJSON(WORKER + "/api/rcb"); renderRcb() } catch (e) { } showFresh() }
+
+/* ---------- wiek danych: ostrzeżenie, gdy źródło milczy ---------- */
+let fresh = { airOld: false, rcbOld: false, warn: "", text: "" };
+function showFresh() {
+  const now = Date.now(); if (mode !== "live") { fresh = { airOld: false, rcbOld: false, warn: "", text: "" } }
+  else { fresh = SNL.freshness({ now, boot: BOOT, airAt: live.at || 0, rcbAt: rcbState.t || 0, rcbErr: !!(rcbState.err && rcbState.err.t > (rcbState.t || 0)) }); if (!WORKER) fresh.rcbOld = false }
+  const el = $("fresh"), t = fresh.warn || fresh.text; if (el.textContent !== t) el.textContent = t; el.classList.toggle("bad", !!fresh.warn);
+  const a = $("rcb-age"), r = rcbState.t ? `Sprawdzono ${SNL.agoText(now - rcbState.t)}.` : ""; a.textContent = fresh.rcbOld && fresh.warn ? (r ? r + (rcbState.err && rcbState.err.t > rcbState.t ? " Strona gov.pl nie odpowiada, więc" : "") + (rcbState.err && rcbState.err.t > rcbState.t ? " alerty mogą być nieaktualne." : " Alerty mogą być nieaktualne.") : "Nie mogę sprawdzić alertów RCB.") : r; a.classList.toggle("bad", fresh.rcbOld)
+}
+setInterval(async () => {
+  if (document.hidden) return;
+  // cisza w połączeniu na żywo może znaczyć „nic nie leci” albo „łącze padło”: pytamy wprost
+  if (mode === "live" && source === "ws" && Date.now() - (live.at || 0) > 90000) try { applySnapshot((await fetchJSON(API + "/api/v1/threats")).threats) } catch (e) { }
+  showFresh(); evalLevel()
+}, 15000);
 
 /* ---------- zdarzenia w Polsce (media) ---------- */
 let newsState = { items: [] }, newsGroups = []; const newsLayer = L.layerGroup().addTo(map);
@@ -1319,10 +1348,14 @@ function pushStatus(text, cls = "") { const p = $("push-status"); p.textContent 
 const b64ToU8 = s => { const p = "=".repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(b, c => c.charCodeAt(0)) };
 async function post(path, data) { const r = await fetch(WORKER + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "HTTP " + r.status); return j }
 async function currentSub() { return swReg ? swReg.pushManager.getSubscription() : null }
+const PUSH_ALLOW = isIOS ? "Otwórz Ustawienia iPhone’a, Powiadomienia, Strażnik i włącz „Zezwalaj”." : "Stuknij ikonę obok adresu strony, potem Uprawnienia, Powiadomienia i „Zezwól”.";
 async function showPushState() {
-  const sub = await currentSub().catch(() => null);
-  $("push-on").hidden = !!sub; $("push-test").hidden = !sub; $("push-off").hidden = !sub;
-  if (sub) pushStatus("Włączone na tym urządzeniu. Ostrzeżenia przyjdą także przy zamkniętej aplikacji.", "ok");
+  const sub = await currentSub().catch(() => null), last = store.get("pushTest", 0);
+  $("push-on").hidden = !!sub; $("push-test").hidden = !sub; $("push-off").hidden = !sub; $("push-test").classList.toggle("pri", !last);
+  if (!sub) return;
+  if (Notification.permission !== "granted") pushStatus("Powiadomienia są zablokowane w ustawieniach przeglądarki. " + PUSH_ALLOW, "bad");
+  else pushStatus(last ? `Włączone. Ostatni udany test: ${new Date(last).toLocaleString("pl-PL", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })}.` : "Włączone, ale jeszcze niesprawdzone na tym telefonie. Wyślij testowe powiadomienie.", last ? "ok" : "");
+  post("/api/subscribe", { subscription: sub.toJSON(), prefs: prefs() }).catch(() => { })   // odnawia zapis, gdyby serwer go zgubił
 }
 async function initPush() {
   if (!WORKER) { $("push-on").disabled = true; pushStatus("Serwer powiadomień nie jest jeszcze skonfigurowany. Ostrzeżenia działają tylko przy otwartej stronie."); return }
@@ -1360,8 +1393,28 @@ $("push-on").onclick = async () => {
     await showPushState(); toast("Powiadomienia w tle włączone.");
   } catch (e) { pushStatus(pushError(e), "bad") } finally { b.disabled = false }
 };
-$("push-test").onclick = async () => { try { const sub = await currentSub(); await post("/api/test", { endpoint: sub.endpoint }); pushStatus("Wysłano. Powiadomienie powinno pojawić się za kilka sekund.", "ok") } catch (e) { pushStatus("Nie udało się wysłać: " + e.message, "bad") } };
-$("push-off").onclick = async () => { try { const sub = await currentSub(); if (sub) { await post("/api/unsubscribe", { endpoint: sub.endpoint }).catch(() => { }); await sub.unsubscribe() } pushStatus("Wyłączone na tym urządzeniu.") } catch (e) { pushStatus("Nie udało się wyłączyć: " + e.message, "bad") } showPushState() };
+// test krok po kroku: zgoda, zapis na serwerze, wysyłka i potwierdzenie, że telefon naprawdę odebrał sygnał
+let pushGot = null; if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.type === "push" && pushGot) pushGot(e.data) });
+$("push-test").onclick = async () => {
+  const b = $("push-test"), box = $("push-chk"), steps = []; b.disabled = true; box.hidden = false; pushStatus("Sprawdzam…");
+  const draw = () => box.innerHTML = steps.map(s => `<li class="${s.k}"><b>${s.t}</b>${s.d ? `<span>${esc(s.d)}</span>` : ""}</li>`).join("");
+  const step = t => { const s = { t, k: "run" }; steps.push(s); draw(); return (ok, d) => { s.k = ok ? "ok" : "bad"; s.d = d; draw(); return ok } };
+  const bad = t => pushStatus(t, "bad");
+  try {
+    let done = step("Zgoda na powiadomienia"); if (!done(Notification.permission === "granted", Notification.permission === "granted" ? "" : PUSH_ALLOW)) return bad("Telefon nie pokaże ostrzeżeń, dopóki nie wyrazisz zgody.");
+    done = step("Zapis na serwerze"); let sub = await currentSub();
+    const renew = async () => { if (sub) await sub.unsubscribe().catch(() => { }); const { key } = await fetchJSON(WORKER + "/api/vapid"); sub = await subscribeOnce(key); await post("/api/subscribe", { subscription: sub.toJSON(), prefs: prefs() }) };
+    try { if (!sub) await renew(); else await post("/api/subscribe", { subscription: sub.toJSON(), prefs: prefs() }) } catch (e) { done(false, pushError(e)); return bad("Serwer nie zapisał tego urządzenia.") } done(true);
+    done = step("Wysłanie testu"); const got = new Promise(r => { pushGot = r; setTimeout(() => r(null), 25000) }), send = () => post("/api/test", { endpoint: sub.endpoint });
+    try { await send() } catch (e) { try { await renew(); await send() } catch (e2) { done(false, e2.message); return bad("Usługa powiadomień odrzuciła wiadomość. Spróbuj ponownie za kilka minut.") } } done(true);
+    done = step("Odbiór na tym urządzeniu"); const m = await got;
+    if (!m) { done(false, isIOS ? "Sprawdź połączenie z internetem i tryb skupienia." : "Sprawdź połączenie z internetem i wyłącz oszczędzanie baterii dla Chrome (Ustawienia telefonu, Aplikacje, Chrome, Bateria, „Bez ograniczeń”)."); return bad("Przez 25 sekund telefon nie odebrał sygnału.") }
+    if (m.error) { done(false, "Telefon odebrał sygnał, ale nie mógł go pokazać. " + PUSH_ALLOW); return bad("System zablokował pokazanie powiadomienia.") }
+    done(true); store.set("pushTest", Date.now()); b.classList.remove("pri");
+    pushStatus("Działa: telefon odebrał test. Jeśli nie widać go na ekranie, wyłącz tryb „Nie przeszkadzać” i sprawdź, czy telefon nie wycisza powiadomień " + (isIOS ? "Strażnika." : "przeglądarki."), "ok")
+  } catch (e) { bad("Test przerwany: " + (e.message || e)) } finally { pushGot = null; b.disabled = false }
+};
+$("push-off").onclick = async () => { try { const sub = await currentSub(); if (sub) { await post("/api/unsubscribe", { endpoint: sub.endpoint }).catch(() => { }); await sub.unsubscribe() } pushStatus("Wyłączone na tym urządzeniu."); store.set("pushTest", 0); $("push-chk").hidden = true } catch (e) { pushStatus("Nie udało się wyłączyć: " + e.message, "bad") } showPushState() };
 let prefT;
 function prefsChanged() {
   store.set("prefs", prefs()); clearTimeout(prefT);
@@ -1524,9 +1577,9 @@ const milPos = (a, now) => { if (!a.gs || a.trk == null) return [a.lat, a.lon]; 
 function renderMil() {
   const now = Date.now(), list = (milState.ac || []).filter(a => inPL([a.lat, a.lon])).map(a => ({ ...a, k: milKind(a), dist: 0 })).sort((a, b) => (b.alt || 0) - (a.alt || 0));
   $("mil-n").textContent = list.length ? list.length + " nad Polską" : "brak";
-  const blocked = !list.length && milState.err && (!milState.t || milState.err.t > milState.t);
-  if (blocked) { $("mil-n").textContent = "niedostępne"; $("mil").innerHTML = '<span class="empty">Darmowe serwisy ADS-B (adsb.lol, adsb.fi) odrzucają teraz zapytania z serwera aplikacji, więc samoloty wojskowe nie są pokazywane. Do stałego działania potrzebny jest klucz API.</span>' }
-  else $("mil").innerHTML = list.length ? list.slice(0, 20).map(a => `<button class="mi" data-h="${esc(a.h)}" style="--mc:${a.k.c}">${a.ph && a.ph.src ? `<img class="mth" src="${esc(a.ph.src)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="ic">${JET(a.k.j)}</span>`}<b>${esc(a.cs || a.r || a.h.toUpperCase())}</b><span class="d">${a.alt != null ? Math.round(a.alt * .3048).toLocaleString("pl-PL") + " m" : ""}</span><span>${esc(a.d || a.t || "")} · ${a.k.n}${a.gs ? " · " + Math.round(a.gs * 1.852) + " km/h" : ""}</span></button>`).join("") : '<span class="empty">Brak samolotów wojskowych nadających pozycję nad Polską.</span>';
+  const down = SNL.milDown(milState, now); $("mil-sec").hidden = down; document.querySelector('[data-ly="mil"]').parentElement.hidden = down; if ($("lg-mil")) $("lg-mil").hidden = down;
+  if (down) list.length = 0;
+  $("mil").innerHTML = list.length ? list.slice(0, 20).map(a => `<button class="mi" data-h="${esc(a.h)}" style="--mc:${a.k.c}">${a.ph && a.ph.src ? `<img class="mth" src="${esc(a.ph.src)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="ic">${JET(a.k.j)}</span>`}<b>${esc(a.cs || a.r || a.h.toUpperCase())}</b><span class="d">${a.alt != null ? Math.round(a.alt * .3048).toLocaleString("pl-PL") + " m" : ""}</span><span>${esc(a.d || a.t || "")} · ${a.k.n}${a.gs ? " · " + Math.round(a.gs * 1.852) + " km/h" : ""}</span></button>`).join("") : '<span class="empty">Brak samolotów wojskowych nadających pozycję nad Polską.</span>';
   const seen = new Set();
   if (milOn) for (const a of list) {
     seen.add(a.h); const html = `<div class="mil" style="--mc:${a.k.c};--r:${Math.round(a.trk || 0)}deg">${JET(a.k.j)}<em>${esc(a.cs || a.t || "MIL")}${a.alt != null ? " · FL" + Math.round(a.alt / 100) : ""}</em></div>`;
@@ -1578,7 +1631,7 @@ function renderPlaces() {
     const t = [p.lat, p.lon], near = act.map(o => ({ o, d: km(t, o.pos) })).sort((a, b) => a.d - b.d)[0], inc = act.map(o => ({ o, t: etaTo(o, t) })).filter(x => x.t).sort((a, b) => a.t - b.t)[0], hot = near && near.d < meRadius;
     L.marker(t, { keyboard: false, interactive: false, icon: L.divIcon({ className: "", html: `<div class="plm${hot ? " hot" : ""}"><i></i>${esc(p.n)}</div>`, iconSize: null, iconAnchor: [6, 6] }) }).addTo(plcLayer);
     if (hot && mode === "live") { const c = near.d < meRadius / 2 ? 2 : 1; addEvent(c, `${p.n}: ${TM(near.o.type).n.toLowerCase()} ${Math.round(near.d)} km stąd`, place(near.o) + ".", `plc:${p.id}:${c}:${Math.floor(Date.now() / 36e5)}`, near.o.pos, svgOf(near.o.type)) }
-    return `<div class="plr${hot ? " hot" : ""}"><button data-go="${p.id}"><b>${esc(p.n)}</b><b class="d">${near ? Math.round(near.d) + " km" : ready ? "czysto" : "—"}</b><span>${near ? `Najbliżej: ${TM(near.o.type).n.toLowerCase()}, ${esc(place(near.o))}.` : ready ? "Brak obiektów w powietrzu." : "Czekam na dane."}</span>${inc ? `<span class="inc">Leci w tę stronę: ${TM(inc.o.type).n.toLowerCase()}, dolot za <b data-eta="${inc.t}">${fmtEta(inc.t)}</b></span>` : near ? "<span>Nic nie leci w tę stronę.</span>" : ""}</button><button class="del" data-del="${p.id}" aria-label="Usuń ${esc(p.n)}">✕</button></div>`
+    return `<div class="plr${hot ? " hot" : ""}"><button data-go="${p.id}"><b>${esc(p.n)}</b><b class="d">${near ? Math.round(near.d) + " km" : ready ? "czysto" : "—"}</b><span>${near ? `Najbliżej: ${TM(near.o.type).n.toLowerCase()}, ${esc(place(near.o))}.` : ready ? "Brak obiektów w powietrzu." : "Czekam na dane."}</span>${inc ? `<span class="inc">Leci w tę stronę: ${TM(inc.o.type).n.toLowerCase()}, dolot <b data-eta="${inc.t}">${fmtEta(inc.t)}</b></span>` : near ? "<span>Nic nie leci w tę stronę.</span>" : ""}</button><button class="del" data-del="${p.id}" aria-label="Usuń ${esc(p.n)}">✕</button></div>`
   }).join("") || '<span class="empty">Dodaj dom, pracę albo miejsce bliskich. Zobaczysz, jak daleko jest najbliższy obiekt i czy coś leci w tę stronę.</span>')
 }
 function addPlace(lat, lon) {
@@ -1837,11 +1890,16 @@ for (const nav of [$("tabs"), $("bnav")]) {
   const mv = () => { const b = nav.querySelector(sel); if (!b || !b.offsetWidth) return; nav.style.setProperty("--nx", b.offsetLeft + "px"); nav.style.setProperty("--nw", b.offsetWidth + "px"); nav.classList.add("slid") };
   new MutationObserver(mv).observe(nav, { subtree: true, attributes: true, attributeFilter: ["aria-selected", "aria-current"] }); new ResizeObserver(mv).observe(nav); mv()
 }
+const statsBox = document.querySelector(".stats"), listSec = $("list").closest(".sec");
+function placeStats() { if (mobile()) { if (statsBox.parentElement !== listSec) listSec.prepend(statsBox) } else if (statsBox.parentElement === listSec) $("gauge").before(statsBox) }
+placeStats(); addEventListener("resize", placeStats);
+function setTimeline(on) { document.documentElement.classList.toggle("tl", on); $("tl-btn").setAttribute("aria-pressed", on); if (on) { setSheet("peek"); toggleLay(false); drawTrack() } else goLive(); setTimeout(layoutMap, 0) }
+$("tl-btn").onclick = () => setTimeline(!document.documentElement.classList.contains("tl"));
 let drag = null;
 grab.addEventListener("pointerdown", e => { if (!mobile()) return; const r = side.getBoundingClientRect(); drag = { y0: e.clientY, off0: r.top - (innerHeight - r.height), moved: false }; side.classList.add("drag"); grab.setPointerCapture(e.pointerId) });
 grab.addEventListener("pointermove", e => {
   if (!drag) return; const dy = e.clientY - drag.y0; if (Math.abs(dy) > 6) drag.moved = true;
-  const max = side.offsetHeight - parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--peek") || 74);
+  const max = side.offsetHeight - parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--peek") || 0);
   side.style.transform = `translateY(${Math.min(max, Math.max(0, drag.off0 + dy))}px)`
 });
 const endDrag = e => {
@@ -1922,7 +1980,7 @@ function applyLayers() {
 }
 LY.mil = milOn; LY.heat = heatOn;
 $("lay").addEventListener("change", e => { const k = e.target.dataset.ly; if (!k) return;
-  if (k === "old" || k === "pl") { if (k === "old") { showOld = e.target.checked; store.set("showOld", showOld) } else { onlyPL = e.target.checked; store.set("onlyPL", onlyPL) } renderMarkers(); renderList(); renderMini(); renderLost(); return } LY[k] = e.target.checked; store.set("layers", { night: LY.night, rain: LY.rain, alarms: LY.alarms, news: LY.news, places: LY.places, rings: LY.rings });
+  if (k === "old" || k === "pl") { if (k === "old") { showOld = e.target.checked; store.set("showOld", showOld) } else { onlyPL = e.target.checked; store.set("onlyPL", onlyPL) } renderMarkers(); renderList(); renderLost(); return } LY[k] = e.target.checked; store.set("layers", { night: LY.night, rain: LY.rain, alarms: LY.alarms, news: LY.news, places: LY.places, rings: LY.rings });
   if (k === "rings" && LY.rings && !me) { $("lay-note").textContent = "Pierścienie rysuję wokół Twojej lokalizacji – zezwól na nią."; $("me-btn").click() } applyLayers() });
 $("map-style").addEventListener("click", e => { const b = e.target.closest("button[data-st]"); if (!b) return; mapStyle = b.dataset.st; store.set("mapStyle", mapStyle); styleBase(); updStreets(); applyLayers();
   if (mapStyle !== "radar" && map.getZoom() < 6) { userMoved = true; map.flyTo(map.getCenter(), 6.5, { duration: .6 }) } });
@@ -2002,7 +2060,7 @@ connect();
 pollAlerts(); pollMsgs();
 setInterval(() => { if (!document.hidden) pollAlerts() }, 30000);
 setInterval(() => { if (!document.hidden) pollMsgs() }, 20000);
-setInterval(() => { if (!document.hidden) later() }, 2000); $("side-scroll").addEventListener("scroll", hold, { passive: true }); $("mini").addEventListener("scroll", hold, { passive: true });
+setInterval(() => { if (!document.hidden) later() }, 2000); $("side-scroll").addEventListener("scroll", hold, { passive: true });
 renderMe(); setInterval(() => { if (!document.hidden && !busy()) renderMe() }, 5000);
 setInterval(() => { if (!document.hidden && (live.haveData || hist.snaps.length)) { try { buildChains(); renderLost() } catch (e) { } } }, 10000);
 refreshAlerts(); setLabel(); loadHistory(); drawTrack();
