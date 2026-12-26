@@ -192,16 +192,20 @@ async function minuteWork(env, st) {
       await kvPut(env, "msgs", { t: now, messages: tr }).run();
     }
   } catch (e) { }
-  if (minute % 2 === 0) {
+  const rcbOld = await kvGet(env, "rcb");
+  if (minute % 2 === 0 || !rcbOld || now - rcbOld.t > 150000) {   // po nieudanym pobraniu ponawiamy co minutę
     try {
-      const prev = await kvGet(env, "rcb"), rcb = await fetchRcb(prev); await kvPut(env, "rcb", rcb).run();
+      const prev = rcbOld, rcb = await fetchRcb(prev); await kvPut(env, "rcb", rcb).run();
       const today = new Date().toISOString().slice(0, 10);
       for (const it of rcb.items) {
         if (it.date !== today || !it.updates.length) continue;
-        const u = it.updates.find(x => x.time) || it.updates[0];
+        // ostatni wpis dla każdego województwa (może obowiązywać kilka alertów naraz); odwołanie tylko najnowsze
+        const seenV = new Set(), cur = it.updates.filter((x, i) => { const fresh = !x.voiv.length || x.voiv.some(v => !seenV.has(v)); x.voiv.forEach(v => seenV.add(v)); return fresh && (i === 0 || x.level === 2) });
+        for (const u of cur) {
         const wh = +new Intl.DateTimeFormat("pl-PL", { timeZone: "Europe/Warsaw", hour: "numeric", hour12: false }).format(now);
-        if (u.time && (wh - +u.time.slice(0, 2) + 24) % 24 > 2) continue;
-        notes.push({ key: "rcb:" + it.id + ":" + (u.time || "0"), pref: "rcb", msg: { title: (u.level === 2 ? "🚨 " : "📢 ") + it.title, body: (u.text || "") + (u.voiv.length ? " Woj.: " + u.voiv.join(", ") + "." : ""), tag: "rcb-" + it.id, level: u.level } });
+        if (u.time && (wh - +u.time.slice(0, 2) + 24) % 24 > 1) continue;
+        notes.push({ key: "rcb:" + it.id + ":" + (u.time || "0"), pref: "rcb", msg: { title: (u.level === 2 ? "🚨 " : "📢 ") + it.title, body: (u.text || "") + (u.voiv.length ? " Woj.: " + u.voiv.join(", ") + "." : ""), tag: "rcb-" + (u.voiv.join("-") || it.id), level: u.level } });
+        }
       }
     } catch (e) { await kvPut(env, "rcb_err", { t: now, error: String(e.message || e) }).run().catch(() => { }) }
   }
@@ -297,7 +301,7 @@ async function handle(req, env) {
     return json({ ok: true, now: Date.now(), lastSnapshot: last && last.t, snapshots: last && last.n, ...(st ? JSON.parse(st.v) : {}) });
   }
   if (path === "/api/stats") { const days = [7, 14, 30, 90].includes(+url.searchParams.get("days")) ? +url.searchParams.get("days") : 7; return json(await readStats(env, days), 200, { "Cache-Control": "public, max-age=120" }) }
-  if (path === "/api/rcb") return json((await kvGet(env, "rcb")) || { t: 0, items: [] }, 200, { "Cache-Control": "public, max-age=30" });
+  if (path === "/api/rcb") return json({ ...((await kvGet(env, "rcb")) || { t: 0, items: [] }), err: (await kvGet(env, "rcb_err")) || undefined }, 200, { "Cache-Control": "public, max-age=30" });
   if (path === "/api/news") return json((await kvGet(env, "news")) || { t: 0, items: [] }, 200, { "Cache-Control": "public, max-age=60" });
   if (path === "/api/messages") {
     const seen = await kvGet(env, "seen");

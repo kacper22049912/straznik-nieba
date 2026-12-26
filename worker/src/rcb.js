@@ -42,26 +42,21 @@ export function parseDetail(html) {
   const lines = text(a >= 0 && b > a ? html.slice(a, b) : html);
   const updates = []; let cur = { time: null, parts: [] };
   for (const l of lines) {
-    const m = l.match(/^aktualizacja\s*[-–—]?\s*g(?:odz)?\.?\s*(\d{1,2})[:.](\d{2})/i);
+    const m = l.match(/^(?:\d{1,2}\.\s*)?(?:aktualizacja\s*[-–—]?\s*)?g(?:odz)?\.?\s*(\d{1,2})[:.](\d{2})\s*$/i);
     if (m) { updates.push(cur); cur = { time: `${m[1].padStart(2, "0")}:${m[2]}`, parts: [] }; continue }
     if (/^-{5,}$/.test(l)) continue;
     cur.parts.push(l);
   }
   updates.push(cur);
-  // drugi układ strony: ponumerowane komunikaty „1. Godz. 19.23 „treść””; wspólny obszar jest nad nimi
-  const all = [];
-  for (const u of updates) {
-    const body = u.parts.join(" "), marks = [...body.matchAll(/(?:^|\s)\d{1,2}\.\s*godz\.?\s*(\d{1,2})[.:](\d{2})/gi)];
-    if (u.time || !marks.length) { all.push(u); continue }
-    const head = body.slice(0, marks[0].index);
-    all.push(...marks.map((m, i) => ({ time: `${m[1].padStart(2, "0")}:${m[2]}`, parts: [head, body.slice(m.index + m[0].length, marks[i + 1] ? marks[i + 1].index : undefined)] })).reverse());
-  }
-  return all.map(u => {
+  const out = updates.map(u => {
     const body = u.parts.join(" ");
     const quote = (body.match(/[„"]([^”"]{10,600})[”"]/) || [])[1] || "";
     const area = (body.match(/(Alert RCB (?:został|zostanie) wysłany[^.]*(?:\.[^„]*)?)/i) || [])[1] || "";
     return { time: u.time, text: quote.trim(), area: area.trim().slice(0, 900), voiv: voivodeships(area), level: levelOf(quote || body) };
-  }).filter(u => u.text || u.area).slice(0, 12);
+  }).filter(u => u.text || u.area);
+  // układ strony: „4. Godz. 21:25”, treść, obszar; wstęp bez godziny powtarza najnowszy wpis, więc go pomijamy
+  const timed = out.filter(u => u.time);
+  return (timed.length ? timed.sort((a, b) => b.time.localeCompare(a.time)) : out).slice(0, 12);
 }
 
 export async function fetchRcb(prev) {

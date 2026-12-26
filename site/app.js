@@ -963,10 +963,12 @@ const RCB_H = 6;   // strona RCB nie zawsze podaje odwołanie, więc alert gaśn
 function rcbCurrent(t) {   // obowiązujące ostrzeżenia o ataku z powietrza w chwili t
   const out = [];
   for (const it of rcbState.items || []) {
-    const ups = it.updates || [], u = ups.find(x => x.time) || ups[0]; if (!u) continue;
-    const tm = u.time || ((u.area || "").match(/godz\.?\s*(\d{1,2})[.:](\d{2})/i) || []).slice(1).join(":"), day = +new Date(it.date + "T00:00:00");
-    const t0 = tm ? +new Date(`${it.date}T${tm.padStart(5, "0")}:00`) : day, t1 = tm ? t0 + RCB_H * 3600e3 : day + 864e5;
-    if (u.level === 2 && u.voiv && u.voiv.length && t >= t0 && t < t1) out.push({ it, u, tm, t0 })
+    const seen = new Set();   // wpisy od najnowszego; dla każdego województwa liczy się ostatni
+    for (const u of it.updates || []) {
+      const tm = u.time || "", day = +new Date(it.date + "T00:00:00"), t0 = tm ? +new Date(`${it.date}T${tm.padStart(5, "0")}:00`) : day, t1 = tm ? t0 + RCB_H * 3600e3 : day + 864e5; if (t < t0) continue;
+      const voiv = (u.voiv || []).filter(v => !seen.has(v)); voiv.forEach(v => seen.add(v));
+      if (u.level === 2 && voiv.length && t < t1) out.push({ it, u: { ...u, voiv }, tm, t0 })
+    }
   }
   return out
 }
@@ -974,7 +976,7 @@ const loadPow = () => { if (POW || powP) return; powP = 1; fetchJSON("pow.json")
 function computeZones(act) {
   const M = new Map(), t = mode === "hist" ? histTime : Date.now(), put = (i, z) => { const p = M.get(i); if (!p || z.l > p.l || z.l === p.l && (z.min ?? 1e9) < (p.min ?? 1e9)) M.set(i, { ...z, i, n: WOJ_N[i], g: z.g || p && p.g, rcb: z.rcb || p && p.rcb }) };
   for (const r of rcbCurrent(t)) {
-    loadPow(); const names = (r.u.area.split(/powiat[yów]*\s*:?/i)[1] || "").split(/\.(?:\s|$)/)[0].split(/,|\si\s/).map(x => x.trim()).filter(Boolean);
+    loadPow(); const names = ((r.u.area || "").split(/powiat[yów]*\s*:?/i)[1] || "").split(/\.(?:\s|$)/)[0].split(/,|\si\s/).map(x => x.trim()).filter(Boolean);
     for (const v of r.u.voiv) { const i = WOJ_N.indexOf(v); if (i < 0) continue; const g = POW && names.length ? POW.filter(p => p[1] === v && names.includes(p[0])) : []; put(i, { l: 2, rcb: r, g: g.length ? g.map(p => p[2]) : null, why: `Alert RCB${r.tm ? " z godz. " + r.tm : ""}`, part: g.length }) }
   }
   for (const o of act) {
@@ -1086,7 +1088,7 @@ function renderRcb() {
     ${ups.length > 1 ? `<details><summary>Wcześniejsze komunikaty (${ups.length - 1})</summary>${ups.filter(u => u !== cur).map(upd).join("")}</details>` : ""}
     <a href="${esc(it.url)}" target="_blank" rel="noopener">Pełna treść na gov.pl ↗</a></div>
     ${items.slice(1, 4).map(o => `<a class="nw" style="border-left-color:var(--dim)" href="${esc(o.url)}" target="_blank" rel="noopener"><b>${esc(o.title)}</b><span>${esc(o.date.split("-").reverse().join("."))}</span></a>`).join("")}`;
-  if (it.date === today && cur.text && (lv !== 2 || rcbActive)) addEvent(lv, "Alert RCB" + (cur.time ? " (" + cur.time + ")" : ""), cur.text + (cur.voiv && cur.voiv.length ? " Woj.: " + cur.voiv.join(", ") + "." : ""), "rcb:" + it.id + ":" + lv + (cur.time || "0"));
+  if (it.date === today && cur.text && (lv !== 2 || rcbActive) && (lv === 2 || Date.now() - new Date(`${it.date}T${cur.time || "00:00"}:00`) < 3 * 3600e3)) addEvent(lv, "Alert RCB" + (cur.time ? " (" + cur.time + ")" : ""), cur.text + (cur.voiv && cur.voiv.length ? " Woj.: " + cur.voiv.join(", ") + "." : ""), "rcb:" + it.id + ":" + lv + (cur.time || "0"));
   evalLevel(); tabBadges()
 }
 async function pollRcb() { if (!WORKER) { renderRcb(); return } try { rcbState = await fetchJSON(WORKER + "/api/rcb"); renderRcb() } catch (e) { } }
