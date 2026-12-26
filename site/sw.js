@@ -4,8 +4,8 @@
    - pamięć podręczna pozwala otworzyć aplikację bez sieci (dane i tak wymagają internetu). */
 importScripts("config.js");
 const WORKER = ((self.SN_CONFIG || {}).worker || "").replace(/\/+$/, "");
-const CACHE = "sn-v22";
-const SHELL = ["./", "index.html", "app.js", "geo.js", "mapx.js", "ua.js", "leaflet.css", "ui.css", "config.js", "manifest.webmanifest", "icons/icon-192.png", "icons/badge.png"];
+const CACHE = "sn-v23";
+const SHELL = ["./", "index.html", "app.js", "view3d.js", "pow.json", "geo.js", "mapx.js", "ua.js", "leaflet.css", "ui.css", "config.js", "manifest.webmanifest", "icons/icon-192.png", "icons/badge.png"];
 
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {})); self.skipWaiting() });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())) });
@@ -31,7 +31,7 @@ self.addEventListener("push", e => {
     for (const m of msgs) {
       await self.registration.showNotification(m.title, {
         body: m.body, tag: m.tag || "sn", renotify: true, icon: "icons/icon-192.png", badge: "icons/badge.png",
-        requireInteraction: m.level >= 2, vibrate: m.level >= 2 ? [500, 150, 500, 150, 900] : [250, 100, 250],
+        requireInteraction: m.level >= 2, silent: m.level === 0, ...(m.level ? { vibrate: m.level >= 2 ? [500, 150, 500, 150, 900] : [250, 100, 250] } : {}),
         data: { url: "./" }
       });
     }

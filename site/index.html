@@ -347,7 +347,6 @@ select{background:var(--abyss);border:1px solid var(--edge-hi);border-radius:8px
   .tbtn{height:32px;min-width:32px;padding:0 7px}
   .tbtn.live{padding:0 9px;font-size:10.5px;letter-spacing:0}
   .tbtn.live i{width:8px;height:8px}
-  .history .tbtn.live span{display:none}
   body:not(.history) .tbtn.live{animation:liveglow 2s ease-in-out infinite}
   .tlabel{min-width:46px;font-size:10.5px}
   .tlabel small{font-size:8.5px}
@@ -681,7 +680,6 @@ h2 .badge{background:var(--red);color:#fff;border-radius:999px;padding:2px 7px;f
 
     <div class="hud mapbtns" id="mapbtns">
       <button id="lay-btn" title="Warstwy mapy" aria-label="Warstwy mapy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l-8 4l8 4l8 -4l-8 -4"/><path d="M4 12l8 4l8 -4"/><path d="M4 16l8 4l8 -4"/></svg></button>
-      <button id="ruler-btn" title="Linijka: zmierz odległość" aria-label="Linijka"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14a1 1 0 0 1 1 1v5a1 1 0 0 1 -1 1h-7a1 1 0 0 0 -1 1v7a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-14a1 1 0 0 1 1 -1"/><path d="M4 8l2 0"/><path d="M4 12l3 0"/><path d="M4 16l2 0"/><path d="M8 4l0 2"/><path d="M12 4l0 3"/><path d="M16 4l0 2"/></svg></button>
       <button id="loc-btn" title="Pokaż moją lokalizację" aria-label="Moja lokalizacja"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><path d="M12 12m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/></svg></button>
     </div>
     <div class="hud lay glass" id="lay" hidden>
@@ -692,15 +690,16 @@ h2 .badge{background:var(--red);color:#fff;border-radius:999px;padding:2px 7px;f
         <button data-st="sat"><i class="pv pv-sat"></i>Satelita</button>
       </div>
       <div class="lgrid">
+        <label><input type="checkbox" data-ly="pl"><span>Tylko ważne dla Polski</span></label>
+        <label><input type="checkbox" data-ly="old"><span>Nieaktywne i zakończone</span></label>
         <label><input type="checkbox" data-ly="night"><span>Noc i dzień</span></label>
         <label><input type="checkbox" data-ly="rain"><span>Opady na żywo</span></label>
         <label><input type="checkbox" data-ly="alarms"><span>Alarmy w Ukrainie</span></label>
         <label><input type="checkbox" data-ly="news"><span>Zdarzenia w Polsce</span></label>
         <label><input type="checkbox" data-ly="mil"><span>Samoloty wojskowe</span></label>
         <label><input type="checkbox" data-ly="places"><span>Moje miejsca</span></label>
-        <label><input type="checkbox" data-ly="heat"><span>Mapa cieplna tras</span></label>
-        <label><input type="checkbox" data-ly="rings"><span>Pierścienie odległości</span></label>
       </div>
+      <button class="btn" id="ruler-btn" aria-pressed="false">Zmierz odległość</button>
       <p class="note" id="lay-note"></p>
     </div>
     <div class="hud rulerbar glass" id="rulerbar" hidden><span id="ruler-txt">Stuknij na mapie punkty, aby zmierzyć odległość.</span><button id="ruler-clear">Wyczyść</button><button id="ruler-x">Gotowe</button></div>
@@ -715,7 +714,7 @@ h2 .badge{background:var(--red);color:#fff;border-radius:999px;padding:2px 7px;f
     <div class="hud timeline glass" role="group" aria-label="Oś czasu">
       <button class="tbtn live" id="t-live" title="Wróć do danych na żywo"><i></i><span>Na żywo</span></button>
       <button class="tbtn" id="t-play" title="Odtwórz historię" aria-label="Odtwórz historię"><svg viewBox="0 0 16 16"><path fill="currentColor" d="M4 2.5v11l9-5.5z"/></svg></button>
-      <div class="track" title="Wysokość słupka: liczba obiektów w powietrzu. Czerwony słupek: obiekt w pobliżu Polski. Czerwona kreska u góry: alarm przy granicy RP."><canvas id="t-canvas"></canvas><input type="range" id="t-range" min="0" max="1000" value="1000" aria-label="Przewiń oś czasu"></div>
+      <div class="track" title="Wysokość słupka: liczba obiektów w powietrzu. Czerwony słupek: obiekt w pobliżu Polski. Czerwona kreska u góry: alarm przy granicy RP."><canvas id="t-canvas"></canvas><span class="tbub" id="t-bub" hidden></span><input type="range" id="t-range" min="0" max="1000" value="1000" aria-label="Przewiń oś czasu"></div>
       <select id="t-hours" aria-label="Zakres osi czasu"><option value="1">1 h</option><option value="3" selected>3 h</option><option value="6">6 h</option><option value="12">12 h</option></select>
       <select id="t-speed" aria-label="Prędkość odtwarzania"><option value="60">×60</option><option value="300" selected>×300</option><option value="900">×900</option></select>
       <div class="tlabel" id="t-label">na żywo<small>—</small></div>
@@ -744,18 +743,30 @@ h2 .badge{background:var(--red);color:#fff;border-radius:999px;padding:2px 7px;f
     <div class="scroll" id="side-scroll">
       <div class="sec" data-tab="teraz" id="detail-sec" hidden><div class="detail" id="detail"></div></div>
       <div class="sec" data-tab="teraz" id="since-sec" hidden><div class="since" id="since"></div></div>
+      <div class="sec" data-tab="polska" id="zones-sec" hidden>
+        <h2>Zagrożone strefy</h2>
+        <div class="zones" id="zones"></div>
+        <p class="note">Czerwony: alert RCB, obiekt nad województwem albo dolot do 15 minut. Pomarańczowy: obiekt leci w tę stronę. Strefy z lotów obiektów to szacunek aplikacji, nie urzędowy alarm.</p>
+      </div>
       <div class="sec" data-tab="polska" id="rcb-sec">
         <h2>Alerty RCB <span class="n" id="rcb-n">—</span></h2>
         <div id="rcb"><span class="empty">Wczytywanie alertów Rządowego Centrum Bezpieczeństwa…</span></div>
       </div>
       <div class="sec" data-tab="kom">
         <h2>Komunikaty <span class="badge" id="ev-badge" hidden>0</span><span class="n" id="ev-n">—</span></h2>
-        <div class="events" id="events"><span class="empty">Tu pojawią się komunikaty: obiekty blisko granicy, kurs na Polskę, alarmy przy granicy i zmiany sytuacji.</span></div>
+        <div class="events" id="events"><span class="empty">Cisza. Odezwę się, gdy coś będzie leciało w stronę Polski, wleci nad Polskę albo RCB ogłosi alert.</span></div>
       </div>
       <div class="sec" data-tab="teraz">
         <h2>W powietrzu <span class="n" id="n-list">—</span></h2>
         <div class="listbar"><div class="seg" id="sort"><button data-s="near" aria-pressed="true">Najbliższe</button><button data-s="new" aria-pressed="false">Najnowsze</button></div><button class="clr" id="flt-x" hidden></button></div>
         <div class="list" id="list"><span class="empty">Czekam na dane…</span></div>
+      </div>
+      <div class="sec" data-tab="teraz" id="mil-sec">
+        <details class="fold"><summary><h2>Samoloty wojskowe nad Polską <span class="n" id="mil-n">—</span></h2></summary>
+        <div class="checks"><label><input type="checkbox" id="mil-on" checked> Pokaż na mapie (ADS-B)</label></div>
+        <div class="list" id="mil"><span class="empty">Wczytywanie…</span></div>
+        <p class="note">Tylko samoloty nad Polską, które same nadają pozycję (tankowce, samoloty rozpoznawcze i transportowe NATO, polskie wojsko). Myśliwce i samoloty rosyjskie zwykle mają transpondery wyłączone. Źródło: adsb.fi.</p>
+        </details>
       </div>
       <div class="sec" data-tab="polska" id="news-sec">
         <h2>Zdarzenia w Polsce <span class="n" id="news-n">—</span></h2>
@@ -765,10 +776,6 @@ h2 .badge{background:var(--red);color:#fff;border-radius:999px;padding:2px 7px;f
       <div class="sec" data-tab="hist" id="ng-sec">
         <h2>Porównanie nocy <span class="n" id="ng-n">—</span></h2>
         <div id="ng"><span class="empty">Wczytywanie…</span></div>
-      </div>
-      <div class="sec" data-tab="hist" id="hr-sec">
-        <h2>O której latają <span class="n">30 dni</span></h2>
-        <div id="hr"><span class="empty">Wczytywanie…</span></div>
       </div>
       <div class="sec" data-tab="hist" id="st-sec">
         <h2>Statystyki <span class="n" id="st-n">—</span></h2>
@@ -782,30 +789,33 @@ h2 .badge{background:var(--red);color:#fff;border-radius:999px;padding:2px 7px;f
         <div id="st-pl"></div>
         <p class="note" id="st-note"></p>
       </div>
+      <div class="sec" data-tab="hist" id="hr-sec">
+        <details class="fold"><summary><h2>O której latają <span class="n">30 dni</span></h2></summary>
+        <div id="hr"><span class="empty">Wczytywanie…</span></div>
+        </details>
+      </div>
       <div class="sec" data-tab="hist" id="fl-sec">
-        <h2>Historia lotów <span class="n" id="fl-n">—</span></h2>
+        <details class="fold"><summary><h2>Historia lotów <span class="n" id="fl-n">—</span></h2></summary>
         <div class="checks"><label><input type="checkbox" id="all-tracks"> Pokaż na mapie wszystkie trasy z osi czasu</label></div>
         <div class="list" id="flights"><span class="empty">Wczytywanie historii…</span></div>
+        </details>
       </div>
-      <div class="sec" data-tab="teraz" id="lost-sec">
-        <h2>Zakończone <span class="n" id="lost-n">—</span></h2>
+      <div class="sec" data-tab="hist" id="lost-sec">
+        <details class="fold"><summary><h2>Zakończone <span class="n" id="lost-n">—</span></h2></summary>
         <p class="note">Obiekty, których trasa urwała się w ostatnich 40 minutach. „Zestrzelony” oznacza, że kanały monitoringu napisały o zestrzeleniu przy tej miejscowości; to nie jest potwierdzenie wojska.</p>
         <div class="list" id="lost"><span class="empty">Wczytywanie…</span></div>
+        </details>
       </div>
-      <div class="sec" data-tab="teraz" id="mil-sec">
-        <h2>Samoloty wojskowe nad Polską <span class="n" id="mil-n">—</span></h2>
-        <div class="checks"><label><input type="checkbox" id="mil-on" checked> Pokaż na mapie (ADS-B)</label></div>
-        <div class="list" id="mil"><span class="empty">Wczytywanie…</span></div>
-        <p class="note">Tylko samoloty nad Polską, które same nadają pozycję (tankowce, samoloty rozpoznawcze i transportowe NATO, polskie wojsko). Myśliwce i samoloty rosyjskie zwykle mają transpondery wyłączone. Źródło: adsb.fi.</p>
-      </div>
-      <div class="sec" data-tab="teraz">
-        <h2>Alarmy przy granicy RP <span class="n" id="n-al">—</span></h2>
+      <div class="sec" data-tab="hist">
+        <details class="fold"><summary><h2>Alarmy przy granicy Polski <span class="n" id="n-al">—</span></h2></summary>
         <div class="chips" id="al-list"><span class="empty">Brak danych.</span></div>
+        </details>
       </div>
-      <div class="sec" data-tab="teraz" id="la-sec">
-        <h2>Najdłuższe alarmy w Ukrainie</h2>
+      <div class="sec" data-tab="hist" id="la-sec">
+        <details class="fold"><summary><h2>Najdłuższe alarmy w Ukrainie</h2></summary>
         <div class="list" id="la"></div>
         <p class="note" id="la-old"></p>
+        </details>
       </div>
       <div class="sec" data-tab="polska">
         <h2>Gdy zawyją syreny</h2>
@@ -822,8 +832,9 @@ h2 .badge{background:var(--red);color:#fff;border-radius:999px;padding:2px 7px;f
         </ol>
       </div>
       <div class="sec" data-tab="kom" id="msg-sec">
-        <h2>Kanały monitoringu <span class="n">Telegram</span></h2>
+        <details class="fold"><summary><h2>Kanały monitoringu <span class="n">Telegram</span></h2></summary>
         <div class="msgs" id="msgs"><span class="empty">Oczekiwanie na wiadomości…</span></div>
+        </details>
       </div>
       <div class="sec" data-tab="miejsca" id="plc-sec">
         <h2>Moje miejsca <span class="n" id="plc-n0">—</span></h2>
@@ -853,18 +864,18 @@ h2 .badge{background:var(--red);color:#fff;border-radius:999px;padding:2px 7px;f
       </div>
       <div class="sec" data-tab="ust" id="push-sec">
         <h2>Powiadomienia w tle</h2>
-        <p class="note">Telefon ostrzeże Cię także wtedy, gdy aplikacja jest zamknięta.</p>
+        <p class="note">Telefon ostrzeże Cię także wtedy, gdy aplikacja jest zamknięta. Kilka obiektów to jedno powiadomienie, a następne przychodzi po przerwie albo gdy zagrożenie wzrośnie.</p>
         <div class="howto" id="ios-howto" hidden>
           <b>Na iPhonie najpierw zainstaluj aplikację:</b>
           <ol><li>Otwórz tę stronę w Safari.</li><li>Stuknij „Udostępnij” i wybierz „Do ekranu początkowego”.</li><li>Uruchom Strażnika z ikony na ekranie i wróć tutaj.</li></ol>
         </div>
         <div class="checks" id="push-prefs">
           <label><input type="checkbox" id="p-inPL" checked> Obiekt nad Polską</label>
-          <label><input type="checkbox" id="p-near" checked> Obiekt bliżej granicy niż wybrany próg</label>
-          <label><input type="checkbox" id="p-toward" checked> Obiekt leci w stronę Polski</label>
-          <label><input type="checkbox" id="p-border" checked> Alarm lotniczy w obwodzie przy granicy</label>
+          <label><input type="checkbox" id="p-near" checked> Obiekt blisko granicy i leci do nas</label>
+          <label><input type="checkbox" id="p-toward" checked> Obiekt jeszcze daleko, ale z kursem na Polskę</label>
+          <label><input type="checkbox" id="p-border"> Alarm lotniczy w obwodzie przy granicy</label>
           <label><input type="checkbox" id="p-rcb" checked> Alerty RCB</label>
-          <label><input type="checkbox" id="p-news" checked> Doniesienia o zdarzeniach w Polsce</label>
+          <label><input type="checkbox" id="p-news"> Doniesienia o zdarzeniach w Polsce</label>
         </div>
         <label class="f" for="i-thr">Próg odległości od granicy RP
           <select id="i-thr"><option value="25">25 km</option><option value="50">50 km</option><option value="100" selected>100 km</option><option value="150">150 km</option><option value="250">250 km</option></select></label>
@@ -908,10 +919,14 @@ h2 .badge{background:var(--red);color:#fff;border-radius:999px;padding:2px 7px;f
   <button data-go="share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M18 6m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M18 18m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M8.7 10.7l6.6 -3.4"/><path d="M8.7 13.3l6.6 3.4"/></svg><b>Udostępnij</b><span>raport dnia jako obraz</span></button>
   <button data-go="ust"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4l1.4 -1.4M17 7l1.4 -1.4"/></svg><b>Ustawienia</b><span>powiadomienia, próg</span></button>
   <button data-go="layers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l-8 4l8 4l8 -4l-8 -4"/><path d="M4 12l8 4l8 -4"/><path d="M4 16l8 4l8 -4"/></svg><b>Warstwy</b><span>satelita, noc, opady</span></button>
-  <button data-go="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M12 12m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/></svg><b>Wyśrodkuj</b><span>cała mapa</span></button>
-  <button data-go="sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 8a5 5 0 0 1 0 8"/><path d="M17.7 5a9 9 0 0 1 0 14"/><path d="M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5"/></svg><b>Dźwięk</b><span id="mb-snd">wyłączony</span></button>
-  <button data-go="theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z"/></svg><b>Motyw</b><span id="mb-theme">jasny</span></button>
 </div></div>
+<div id="v3" hidden role="dialog" aria-label="Widok 3D obiektu">
+  <div class="v3s" id="v3s"><div class="v3g" id="v3g"></div><div class="v3f" id="v3f"></div><canvas id="v3c"></canvas>
+    <div class="v3t"><button class="v3b" id="v3x" aria-label="Zamknij widok 3D"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="v3h"><b id="v3n"></b><span id="v3p"></span></div><button class="v3b" id="v3m"></button></div>
+    <p class="v3a" id="v3a"></p></div>
+  <div class="v3i"><a id="v3ph" target="_blank" rel="noopener" hidden></a><div class="v3k" id="v3k"></div><div class="v3w"><button class="btn" id="v3next">Następny</button><button class="btn pri" id="v3d">Szczegóły</button></div></div>
+  <div id="v3map" aria-label="Położenie na mapie"></div>
+</div>
 <div id="share" hidden role="dialog" aria-label="Udostępnij statystyki"><div class="box">
   <div class="hd"><b>Udostępnij</b><button class="btn" id="share-x" aria-label="Zamknij">✕</button></div>
   <img id="share-img" alt="Grafika ze statystykami">
@@ -934,5 +949,6 @@ h2 .badge{background:var(--red);color:#fff;border-radius:999px;padding:2px 7px;f
 <script src="mapx.js"></script>
 <script src="ua.js"></script>
 <script src="app.js"></script>
+<script src="view3d.js"></script>
 </body>
 </html>

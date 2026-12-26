@@ -22,8 +22,8 @@ export function voivodeships(s) {
   return out;
 }
 export function levelOf(s) {
+  if (/(?<!do )odwołan|odwołuj|odwołano|zakończył|brak zagrożenia|koniec zagrożenia|zagrożenie minęło|zagrożenie ustało/i.test(s)) return 0;
   if (/zagrożenie atakiem|znajdź bezpieczne miejsce|schron|ukryj się/i.test(s)) return 2;
-  if (/odwołano|zakończył|brak zagrożenia|koniec zagrożenia/i.test(s)) return 0;
   return 1;
 }
 
@@ -48,7 +48,15 @@ export function parseDetail(html) {
     cur.parts.push(l);
   }
   updates.push(cur);
-  return updates.map(u => {
+  // drugi układ strony: ponumerowane komunikaty „1. Godz. 19.23 „treść””; wspólny obszar jest nad nimi
+  const all = [];
+  for (const u of updates) {
+    const body = u.parts.join(" "), marks = [...body.matchAll(/(?:^|\s)\d{1,2}\.\s*godz\.?\s*(\d{1,2})[.:](\d{2})/gi)];
+    if (u.time || !marks.length) { all.push(u); continue }
+    const head = body.slice(0, marks[0].index);
+    all.push(...marks.map((m, i) => ({ time: `${m[1].padStart(2, "0")}:${m[2]}`, parts: [head, body.slice(m.index + m[0].length, marks[i + 1] ? marks[i + 1].index : undefined)] })).reverse());
+  }
+  return all.map(u => {
     const body = u.parts.join(" ");
     const quote = (body.match(/[„"]([^”"]{10,600})[”"]/) || [])[1] || "";
     const area = (body.match(/(Alert RCB (?:został|zostanie) wysłany[^.]*(?:\.[^„]*)?)/i) || [])[1] || "";

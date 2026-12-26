@@ -85,13 +85,28 @@ const SCHEMA = [
 let schemaReady = false;
 async function ensureSchema(env) { if (schemaReady) return; await env.DB.batch(SCHEMA.map(s => env.DB.prepare(s))); schemaReady = true }
 async function subId(endpoint) { const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(endpoint)); return b64u(h).slice(0, 22) }
-const DEFAULT_PREFS = { thr: 100, inPL: true, near: true, toward: true, border: true, rcb: true, news: true };
+const DEFAULT_PREFS = { thr: 100, inPL: true, near: true, toward: true, border: false, rcb: true, news: false };
 
 /* ---------- pobieranie z NEPTUN ---------- */
 async function neptun(env, path) {
   const r = await fetch((env.NEPTUN_BASE || API) + path, { headers: { "User-Agent": UA, Accept: "application/json" }, cf: { cacheTtl: 0 } });
   if (!r.ok) throw new Error(path + " HTTP " + r.status);
   return r.json();
+}
+
+/* ---------- co jest warte powiadomienia ---------- */
+// 4: nad Polską, 3: poniżej 50 km z kursem na Polskę, 2: bliżej niż próg i leci do nas (albo kurs nieznany i bardzo blisko), 1: dalej, ale kurs na Polskę
+export function pushThreat(facts, prefs) {
+  const rank = f => f.inPL ? (prefs.inPL ? 4 : 0) : f.toPL && f.dist < Math.min(50, prefs.thr) && prefs.near ? 3 : f.dist < prefs.thr && prefs.near && (f.toPL || f.hdg == null && f.dist < prefs.thr / 2) ? 2
+    : f.toPL && f.dist < prefs.thr * 2 && prefs.toward && f.x.lifecycle !== "uncertain" ? 1 : 0;
+  const L = facts.map(f => ({ f, r: rank(f) })).filter(x => x.r).sort((a, b) => b.r - a.r || a.f.dist - b.f.dist); if (!L.length) return null;
+  const top = L[0].r, f = L[0].f, G = L.filter(x => x.r === top), n = G.reduce((s, x) => s + (x.f.x.count > 1 ? x.f.x.count : 1), 0);
+  const name = TYPE_PL[f.x.type] || TYPE_PL.unknown, what = n > 1 ? `Obiekty: ${n}` : name, near = `${plPlace(f.x)}, ${Math.round(f.dist)} km od granicy`;
+  const eta = f.speed > 50 && f.toPL && !f.inPL ? `, ok. ${Math.max(1, Math.round(f.dist / f.speed * 60))} min lotu` : "";
+  const msg = top === 4 ? { title: `🚨 ${what} nad Polską`, body: `Okolice m. ${nearestCity(f.pos)}. Słuchaj komunikatów RCB.` }
+    : top === 1 ? { title: `${what} z kursem na Polskę`, body: `Najbliżej: ${near}${eta}.` }
+    : { title: `⚠️ ${what} blisko Polski`, body: `${n > 1 ? "Najbliżej: " + name.toLowerCase() + ", " : ""}${near}${eta}.` };
+  return { rank: top, msg: { ...msg, tag: "sn-threat", level: top >= 3 ? 2 : 1, ll: f.pos } };
 }
 
 /* ---------- zadanie co minutę ---------- */
@@ -184,6 +199,8 @@ async function minuteWork(env, st) {
       for (const it of rcb.items) {
         if (it.date !== today || !it.updates.length) continue;
         const u = it.updates.find(x => x.time) || it.updates[0];
+        const wh = +new Intl.DateTimeFormat("pl-PL", { timeZone: "Europe/Warsaw", hour: "numeric", hour12: false }).format(now);
+        if (u.time && (wh - +u.time.slice(0, 2) + 24) % 24 > 2) continue;
         notes.push({ key: "rcb:" + it.id + ":" + (u.time || "0"), pref: "rcb", msg: { title: (u.level === 2 ? "🚨 " : "📢 ") + it.title, body: (u.text || "") + (u.voiv.length ? " Woj.: " + u.voiv.join(", ") + "." : ""), tag: "rcb-" + it.id, level: u.level } });
       }
     } catch (e) { await kvPut(env, "rcb_err", { t: now, error: String(e.message || e) }).run().catch(() => { }) }
@@ -209,22 +226,22 @@ async function minuteWork(env, st) {
   const subs = (await env.DB.prepare("SELECT id, sub, prefs FROM subs").all()).results || [];
   if (!subs.length || !(facts.length || borderNow.length || notes.length)) return;
   const stmts = [];
-  const sentRows = (await env.DB.prepare("SELECT sub_id, key FROM sent WHERE t > ?").bind(now - 12 * 3600e3).all()).results || [];
-  const sent = new Set(sentRows.map(r => r.sub_id + "|" + r.key));
+  const sentRows = (await env.DB.prepare("SELECT sub_id, key, t FROM sent WHERE t > ?").bind(now - 12 * 3600e3).all()).results || [];
+  const sent = new Map(sentRows.map(r => [r.sub_id + "|" + r.key, r.t]));
   const keys = await vapid(env);
   for (const s of subs) {
     const prefs = { ...DEFAULT_PREFS, ...JSON.parse(s.prefs || "{}") };
     const msgs = [];
-    const once = (key, msg) => { if (!sent.has(s.id + "|" + key)) { sent.add(s.id + "|" + key); msgs.push(msg); stmts.push(env.DB.prepare("INSERT OR REPLACE INTO sent(sub_id,key,t) VALUES(?,?,?)").bind(s.id, key, now)) } };
-    for (const f of facts) {
-      const name = TYPE_PL[f.x.type] || TYPE_PL.unknown, cnt = f.x.count > 1 ? ` ×${f.x.count}` : "";
-      const where = plPlace(f.x);
-      if (f.inPL && prefs.inPL) once("in:" + f.x.id, { title: `🚨 ${name}${cnt} nad Polską`, body: `Okolice m. ${nearestCity(f.pos)}. Słuchaj komunikatów RCB.`, tag: "in-" + f.x.id, level: 2, ll: f.pos });
-      else if (f.dist < prefs.thr && prefs.near) once("near" + prefs.thr + ":" + f.x.id, { title: `⚠️ ${name}${cnt} ${Math.round(f.dist)} km od granicy`, body: `${where}${f.toPL ? ". Kurs w stronę Polski" : ""}${f.speed ? `, ${Math.round(f.speed)} km/h` : ""}.`, tag: "near-" + f.x.id, level: f.toPL ? 2 : 1, ll: f.pos });
-      else if (f.toPL && f.dist < prefs.thr * 2 && prefs.toward) once("tow:" + f.x.id, { title: `↗ ${name}${cnt} leci w stronę Polski`, body: `${where}, ${Math.round(f.dist)} km od granicy.`, tag: "tow-" + f.x.id, level: 1, ll: f.pos });
+    // jeden temat = jedno powiadomienie; następne dopiero po przerwie (cool, w minutach) albo gdy zagrożenie wzrośnie
+    const last = key => sent.get(s.id + "|" + key) || 0;
+    const once = (key, msg, cool = 720) => { if (now - last(key) < cool * 60000 - 5000) return false; sent.set(s.id + "|" + key, now); msgs.push(msg); stmts.push(env.DB.prepare("INSERT OR REPLACE INTO sent(sub_id,key,t) VALUES(?,?,?)").bind(s.id, key, now)); return true };
+    const T = pushThreat(facts, prefs);
+    if (T) {
+      const same = T.rank === 4 ? 20 : T.rank === 3 ? 30 : 60, higher = [4, 3, 2, 1].filter(k => k > T.rank);
+      if (!higher.some(k => now - last("thr:" + k) < 45 * 60000)) once("thr:" + T.rank, T.msg, same);
     }
-    if (prefs.border) for (const a of borderNow) once("al:" + a.key + ":" + a.since, { title: "🔴 Alarm lotniczy przy granicy RP", body: `${plRegion(a.oblast || a.name)}${a.oblast && a.oblast !== a.name ? " · rejon " + a.name.replace(/ район$/, "") : ""}`, tag: "al-" + a.key, level: 1 });
-    for (const n of notes) if (prefs[n.pref] !== false) once(n.key, n.msg);
+    if (prefs.border && borderNow.length) { const o = [...new Set(borderNow.map(a => plRegion(a.oblast || a.name)))]; once("border", { title: "Alarm lotniczy przy granicy RP", body: o.join(", ") + ".", tag: "sn-border", level: 0 }, 180) }
+    let nw = 0; for (const n of notes) if (prefs[n.pref] !== false && !(n.pref === "news" && nw)) { if (once(n.key, n.msg) && n.pref === "news") nw++ }
     if (!msgs.length) continue;
     for (const m of msgs) stmts.push(env.DB.prepare("INSERT INTO inbox(sub_id,t,msg) VALUES(?,?,?)").bind(s.id, now, JSON.stringify(m)));
     try {

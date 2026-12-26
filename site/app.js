@@ -56,7 +56,7 @@ const PAL_L = { land: "#f2effc", ua: "#dfd8f8", line: "#c3b9e8", lineX: "#8f80d2
 // na zdjęciach satelitarnych kreski i napisy są jasne w obu motywach
 const pal = () => isDark() || mapStyle === "sat" ? PAL : PAL_L, P = pal;
 const icon = (t, rot) => `<svg viewBox="0 0 64 64"${rot != null ? ` style="transform:rotate(${Math.round(rot)}deg)"` : ""}>${SVG[t] || SVG.unknown}</svg>`;
-$("legend-rows").innerHTML = Object.entries(TYPES).map(([k, m]) => `<div><span class="bdg" style="${CS(m)}">${icon(k)}</span>${m.n}</div>`).join("");
+$("legend-rows").innerHTML = '<div><span class="act ok">✓</span>Aktywny, potwierdzony</div><div><span class="act un">?</span>Aktywny, niepewny</div><div><i class="zk l2"></i>Strefa zagrożona w Polsce</div><div><i class="zk l1"></i>Obiekt leci w stronę strefy</div>' + Object.entries(TYPES).map(([k, m]) => `<div><span class="bdg" style="${CS(m)}">${icon(k)}</span>${m.n}</div>`).join("");
 setTimeout(() => { $("legend-rows").innerHTML += ["missile", "drone", "explosion", "debris"].map(k => `<div><span style="color:${INC[k].c}">${incIcon(k)}</span>W Polsce: ${INC[k].n.toLowerCase()}</div>`).join("") + `<div><span style="color:#4f9dff">${JET("tank")}</span>Samolot wojskowy (ADS-B)</div>` }, 0);
 
 /* ---------- mapa ---------- */
@@ -205,7 +205,7 @@ function frame(ts) {
 function paint(ts) {
   lastFrame = ts;
   L.DomUtil.setPosition(cv, map.containerPointToLayerPoint([-CM, -CM]));
-  fastPositions(ts);
+  fastPositions(ts); if (document.body.classList.contains("v3on")) return;
   const s = map.getSize(); cx.setTransform(dpr, 0, 0, dpr, CM * dpr, CM * dpr); cx.clearRect(-CM, -CM, s.x + 2 * CM, s.y + 2 * CM);
   const hist = mode === "hist", PP = P();
   camTick(ts);
@@ -302,8 +302,14 @@ function buildChains() {
   chains = out; chainsAt = now;
 }
 const chainFor = id => chainOf.get(id);
+let showOld = !!store.get("showOld", false), onlyPL = !!store.get("onlyPL", false);
+const isDead = o => o.status === "stale" || !!o.state && ["old", "killed", "stale"].includes(o.state.k);
+// ikona aktywności: zielone fale = potwierdzony i aktywny, żółty znak zapytania = aktywny, ale niepewny, szara pauza = brak nowych danych
+const ACT = { conf: ["ok", '<svg viewBox="0 0 16 16"><path d="M3.6 8.400l2.900 2.900 5.900-6.300" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/></svg>', "aktywny, potwierdzony"], unc: ["un", "?", "aktywny, niepewny"], stale: ["no", '<svg viewBox="0 0 16 16"><path d="M5.500 4v8M10.500 4v8" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"/></svg>', "nieaktywny, brak nowych danych"] };
+const actOf = o => { const k = (o.state || {}).k; return ACT[k] || (k ? ACT.stale : ACT.unc) };
+const actIcon = o => { const a = actOf(o); return `<span class="act ${a[0]}" title="${a[2]}">${a[1]}</span>` };
 function objState(o) {
-  const C = chainFor(o.id);
+  const C = mode === "hist" ? null : chainFor(o.id);
   if (C && C.killed) return { k: "killed", n: "zestrzelony wg kanałów", c: "#16a36a" };
   if (C && C.tail && C.tail.id !== o.id) return { k: "old", n: "starsze zgłoszenie", c: "#7b8aa3" };
   if (o.status === "stale") return { k: "stale", n: "nieaktualny", c: "#7b8aa3" };
@@ -429,7 +435,7 @@ function renderLost() {
   $("lost-n").textContent = L2.length ? L2.length + " w 40 min" : "brak";
   $("lost").innerHTML = L2.length ? L2.map(C => { const m = TM(C.type), k = !!C.killed, last = C.pts[C.pts.length - 1];
     return `<button class="it lostit" data-ll="${last[1]},${last[2]}" style="--c:${k ? "#16a36a" : "#7b8aa3"}"><span class="ic">${icon(C.type)}</span><span class="t">${m.n}<span class="tag ${k ? "ok" : "adv"}">${k ? "zestrzelony" : "zniknął"}</span></span><span class="d">${hm(C.seen)}</span><span class="s">${esc(translit(C.loc || ""))} · trasa z ${C.ids.length} zgłoszeń${k ? " · wg " + esc(C.killed.ch) : ""}</span></button>` }).join("") : '<span class="empty">Brak obiektów, które zniknęły w ostatnich 40 minutach.</span>';
-  for (const C of L2) {
+  if (showOld) for (const C of L2) {
     const last = C.pts[C.pts.length - 1], k = !!C.killed, col = k ? "#16a36a" : "#8a96ab";
     if (C.pts.length > 1) L.polyline(C.pts.map(p => [p[1], p[2]]), { color: TM(C.type).c, weight: 1.6, opacity: .35, dashArray: "3 5", interactive: false }).addTo(lostLayer);
     L.marker([last[1], last[2]], { keyboard: false, zIndexOffset: -100, icon: L.divIcon({ className: "", html: `<div class="xmk" style="--c:${col}">${k ? "✓" : "✕"}</div>`, iconSize: [20, 20], iconAnchor: [10, 10] }) })
@@ -510,7 +516,7 @@ function recompute() {
   }
   view.sort((a, b) => (a.dist ?? 1e9) - (b.dist ?? 1e9));
   if (selected && !view.some(o => o.id === selected)) select(null, true);
-  renderMarkers(); renderList(); renderMini(); renderStats(); renderDetail(); evalLevel();
+  renderMarkers(); renderStats(); if (!scrub) { renderList(); renderMini(); renderDetail() } evalLevel();
 }
 const fmtAgo = iso => { const s = ((mode === "hist" ? histTime : Date.now()) - Date.parse(iso)) / 1000; if (!isFinite(s)) return ""; if (s < 60) return "przed chwilą"; if (s < 3600) return Math.round(s / 60) + " min temu"; return Math.round(s / 3600) + " godz. temu" };
 const OBL_PL = { "Вінницька": "winnicki", "Волинська": "wołyński", "Дніпропетровська": "dniepropetrowski", "Донецька": "doniecki", "Житомирська": "żytomierski", "Закарпатська": "zakarpacki", "Запорізька": "zaporoski", "Івано-Франківська": "iwanofrankiwski", "Київська": "kijowski", "Кіровоградська": "kirowohradzki", "Луганська": "ługański", "Львівська": "lwowski", "Миколаївська": "mikołajowski", "Одеська": "odeski", "Полтавська": "połtawski", "Рівненська": "rówieński", "Сумська": "sumski", "Тернопільська": "tarnopolski", "Харківська": "charkowski", "Херсонська": "chersoński", "Хмельницька": "chmielnicki", "Черкаська": "czerkaski", "Чернівецька": "czerniowiecki", "Чернігівська": "czernihowski" };
@@ -560,6 +566,7 @@ function patchMarker(mk, o, cls, m, h, lbl) {
   el.style.setProperty("--c", m.c); el.style.setProperty("--ic", INK(m)); el.style.setProperty("--r", (mk._rot ?? 0) + "deg");
   if (mk._t !== o.type) { el.querySelector(".plate svg").innerHTML = SVG[o.type] || SVG.unknown; mk._t = o.type }
   const c = o.count > 1 ? String(o.count) : ""; if (mk._c !== c) { const n = el.querySelector(".cnt"); n.textContent = c; n.hidden = !c; mk._c = c }
+  const ac = actOf(o); if (mk._a !== ac) { const n = el.querySelector(".act"); n.className = "act " + ac[0]; n.innerHTML = ac[1]; mk._a = ac }
   if (mk._l !== lbl) { el.querySelector("em").textContent = lbl; mk._l = lbl }
   const e = etaMain(o), ek = e ? e.k + e.t : "";
   if (mk._e !== ek) { const b = el.querySelector(".eta"), i = b.firstElementChild; b.hidden = !e; b.classList.toggle("me", !!e && e.k === "me"); i.dataset.eta = e ? e.t : ""; if (e) i.textContent = fmtEta(e.t); mk._e = ek }
@@ -568,7 +575,8 @@ function patchMarker(mk, o, cls, m, h, lbl) {
 let flt = null, sortBy = store.get("sort", "near");
 const FGROUP = { uav: "uav", recon: "uav", missile: "mis", ballistic: "bal", kab: "kab" };
 const isHot = o => !o.areaOnly && !o.advisory && (o.inPL || o.dist < thr || o.toPL);
-const shown = o => !flt || FGROUP[o.type] === flt || isHot(o);
+const forPL = o => isHot(o) || o.inPL || o.dist != null && o.dist < 400;
+const shown = o => o.id === selected || (showOld || !isDead(o)) && (!onlyPL || forPL(o)) && (!flt || FGROUP[o.type] === flt || isHot(o));
 const FLT_N = { uav: "drony", mis: "pociski manewrujące", bal: "pociski balistyczne", kab: "bomby KAB" };
 function setFilter(k) {
   flt = flt === k ? null : k;
@@ -613,10 +621,10 @@ function drawReach(o, here, col) {
 
 /* ---------- karty najbliższych obiektów nad dolnym menu (telefon) ---------- */
 function renderMini() {
-  const L = view.filter(o => !o.areaOnly && !o.advisory && o.status !== "stale" && shown(o)).slice(0, 8);
-  patchRows($("mini"), L.map(o => { const e = etaMain(o); return [o.id, `<button data-id="${esc(o.id)}" class="${isHot(o) ? "hot" : ""}" style="${CS(TM(o.type))}">${icon(o.type, o.hdg)}<b>${o.inPL ? "nad Polską" : Math.round(o.dist) + " km"}</b><span>${e ? `dolot za <i data-eta="${e.t}">${fmtEta(e.t)}</i>` : esc(place(o)).split(",")[0]}</span></button>`] }), `<p>${live.haveData || mode === "hist" ? "Brak obiektów w powietrzu." : "Czekam na dane…"}</p>`)
+  const L = view.filter(o => !o.areaOnly && !o.advisory && !isDead(o) && shown(o)).slice(0, 8);
+  patchRows($("mini"), L.map(o => { const e = etaMain(o); return [o.id, `<button data-id="${esc(o.id)}" class="${isHot(o) ? "hot" : ""}" style="${CS(TM(o.type))}">${icon(o.type, o.hdg)}${actIcon(o)}<b>${o.inPL ? "nad Polską" : Math.round(o.dist) + " km"}</b><span>${e ? `dolot za <i data-eta="${e.t}">${fmtEta(e.t)}</i>` : esc(place(o)).split(",")[0]}</span></button>`] }), `<p>${live.haveData || mode === "hist" ? "Brak obiektów w powietrzu." : "Czekam na dane…"}</p>`)
 }
-$("mini").onclick = e => { const b = e.target.closest("button"); if (b) select(b.dataset.id) };
+$("mini").onclick = e => { const b = e.target.closest("button"); if (b) openObj(b.dataset.id) };
 
 /* ---------- czytelność: grupowanie nakładających się obiektów i podpisy bez kolizji ---------- */
 const grpLayer = L.layerGroup().addTo(map), grpMk = new Map(); let grouped = new Set(), groups = [];
@@ -696,7 +704,7 @@ function renderMarkers() {
     const sk = (o.state || {}).k;
     const cls = `tk tk-${o.type}${hot && sk !== "old" && sk !== "killed" ? " hot" : ""}${o.advisory ? " adv" : ""}${o.status === "stale" || sk === "old" ? " stale" : ""}${sk === "killed" ? " killed" : ""}${o.lifecycle === "uncertain" ? " unc" : ""}${o.hdg == null ? " nohdg" : ""}${selected === o.id ? " sel" : ""}${o.inPL ? " inpl" : ""}${!hot && selected !== o.id ? " far" : ""}`;
     let mk = markers.get(o.id);
-    if (!mk) { mk = L.marker(o.pos, { keyboard: false, riseOnHover: true, icon: L.divIcon({ className: "tkw", html: `<div class="${cls} new"><i class="lock"></i><div class="cone"></div><div class="plate"><svg viewBox="0 0 64 64"></svg></div><span class="cnt"></span><span class="kx"></span><em></em><b class="eta" hidden><i data-eta></i></b></div>`, iconSize: [46, 46], iconAnchor: [23, 23] }) }).bindTooltip("", { className: "tip", direction: "top", offset: [0, -18] }).on("click", () => select(o.id)).addTo(tkLayer); mk._rot = h; setTimeout(() => { const e = mk.getElement(); e && e.firstChild && e.firstChild.classList.remove("new") }, 1800); markers.set(o.id, mk) }
+    if (!mk) { mk = L.marker(o.pos, { keyboard: false, riseOnHover: true, icon: L.divIcon({ className: "tkw", html: `<div class="${cls} new"><i class="lock"></i><div class="cone"></div><div class="plate"><svg viewBox="0 0 64 64"></svg></div><span class="cnt"></span><span class="act"></span><em></em><b class="eta" hidden><i data-eta></i></b></div>`, iconSize: [46, 46], iconAnchor: [23, 23] }) }).bindTooltip("", { className: "tip", direction: "top", offset: [0, -18] }).on("click", () => openObj(o.id)).addTo(tkLayer); mk._rot = h; setTimeout(() => { const e = mk.getElement(); e && e.firstChild && e.firstChild.classList.remove("new") }, 1800); markers.set(o.id, mk) }
     else mk.setLatLng(o.pos);
     patchMarker(mk, o, cls, m, h, lbl);
     mk.setZIndexOffset(selected === o.id ? 2000 : hot ? 1000 : 0);
@@ -711,6 +719,8 @@ function renderMarkers() {
   const s = view.find(o => o.id === selected);
   if (s && !s.areaOnly && s.uncertaintyKm) L.circle(s.pos, { radius: s.uncertaintyKm * 1000, renderer: svgR, className: "unc", color: TM(s.type).c, weight: 1.2, dashArray: "4 5", fillColor: TM(s.type).c, fillOpacity: .07, interactive: false }).addTo(selLayer);
 }
+// stuknięcie w obiekt: szczegóły w panelu i od razu widok 3D
+function openObj(id) { select(id); const o = view.find(x => x.id === id); if (o && !o.areaOnly && window.open3d) open3d(id) }
 function select(id, silent) {
   if (cam.id && cam.id !== id) camStop(!id && silent ? "Obiekt zniknął z monitoringu." : "");
   selected = id; replay = null; if (id && typeof setTab === "function" && curTab !== "teraz") try { setTab("teraz", false) } catch (e) { }
@@ -763,15 +773,15 @@ function renderList() {
   if (!live.haveData && mode !== "hist") return;
   const rows = pts.slice(0, 25).map(o => {
     const m = TM(o.type), hot = !o.advisory && (o.inPL || o.dist < thr || o.toPL);
-    return [o.id, `<button class="it${hot ? " hot" : ""}${selected === o.id ? " sel" : ""}" data-id="${esc(o.id)}" style="${CS(m)}"><span class="ic">${icon(o.type, o.hdg)}</span>
-      <span class="t">${m.n}${o.count > 1 ? " ×" + o.count : ""}${o.inPL ? '<span class="tag pl">nad RP</span>' : o.toPL ? '<span class="tag pl">kurs na RP</span>' : ""}${o.advisory ? '<span class="tag adv">obserwacja</span>' : ""}</span>
+    return [o.id, `<button class="it${hot ? " hot" : ""}${selected === o.id ? " sel" : ""}" data-id="${esc(o.id)}" style="${CS(m)}"><span class="ic">${icon(o.type, o.hdg)}${actIcon(o)}</span>
+      <span class="t">${m.n}${o.count > 1 ? " ×" + o.count : ""}${o.inPL ? '<span class="tag pl">nad RP</span>' : ""}${o.advisory ? '<span class="tag adv">obserwacja</span>' : ""}</span>
       <span class="d">${o.inPL ? "0" : Math.round(o.dist)} km${etaMain(o) ? `<small class="eta-l${etaMain(o).k === "me" ? " me" : ""}" title="${etaMain(o).k === "me" ? "Szacowany czas dolotu do Ciebie" : "Szacowany czas do granicy RP"}"><b data-eta="${etaMain(o).t}">${fmtEta(etaMain(o).t)}</b></small>` : ""}</span>
-      <span class="s" title="${esc((o.state || {}).n || "")}"><i class="sd" style="--sc:${(o.state || {}).c || "#7b8aa3"}"></i>${esc(place(o))}${o.updatedAt ? ", " + fmtAgo(o.updatedAt) : ""}</span></button>`]
+      <span class="s" title="${esc((o.state || {}).n || "")}">${esc(place(o))}${o.updatedAt ? ", " + fmtAgo(o.updatedAt) : ""}</span></button>`]
   });
   for (const o of area.slice(0, 8)) { const m = TM(o.type); rows.push([o.id, `<button class="it" data-id="${esc(o.id)}" style="${CS(m)}"><span class="ic">${icon(o.type)}</span><span class="t">${m.n}${o.count > 1 ? " ×" + o.count : ""}<span class="tag area">tylko obwód</span></span><span class="d">—</span><span class="s">${esc(plRegion(o.region))}${o.updatedAt ? " · " + fmtAgo(o.updatedAt) : ""}</span></button>`]) }
   patchRows($("list"), rows, `<span class="empty">${flt ? "Nie ma teraz obiektów tego typu." : "Brak aktywnych zagrożeń w powietrzu."}</span>`);
 }
-$("list").addEventListener("click", e => { const b = e.target.closest(".it"); if (b) select(b.dataset.id) });
+$("list").addEventListener("click", e => { const b = e.target.closest(".it"); if (b) openObj(b.dataset.id) });
 function compass(h, c) {
   return `<svg class="compass" viewBox="0 0 56 56"><circle cx="28" cy="28" r="25" fill="rgba(0,0,0,.3)" stroke="rgba(120,170,255,.3)"/>${[0, 90, 180, 270].map((a, i) => `<text x="${28 + Math.sin(a * R) * 19}" y="${28 - Math.cos(a * R) * 19 + 3}" fill="#5f6f8c" font-size="8" font-family="Onest" text-anchor="middle">${"NESW"[i]}</text>`).join("")}${h == null ? "" : `<path d="M28 9 32 30 28 27 24 30Z" fill="${c}" transform="rotate(${h} 28 28)"/>`}<circle cx="28" cy="28" r="2.5" fill="#eaf1fb"/></svg>`
 }
@@ -790,8 +800,8 @@ function renderDetail() {
       <div><span>Niepewność</span><b>${o.uncertaintyKm != null ? "±" + o.uncertaintyKm + " km" : "—"}</b></div>
       <div><span>Źródła</span><b>${o.sourceCount ?? "—"}</b></div>
       <div><span>Trasa</span><b>${o.chain ? o.chain.ids.length + " zgł." : "—"}</b></div></div></div>
-    ${o.areaOnly ? "" : `<button class="btn pri" id="d-cam">Kamera za obiektem</button>`}
-    ${o.state ? `<div class="chips"><span class="chip" style="border-color:${o.state.c};background:color-mix(in srgb,${o.state.c} 16%,transparent);color:var(--fg)">Stan: ${o.state.n}</span></div>` : ""}
+    ${o.areaOnly ? "" : `<div class="row"><button class="btn pri" id="d-3d">Widok 3D</button><button class="btn" id="d-cam">Kamera za obiektem</button></div>`}
+    ${o.state ? `<div class="chips"><span class="chip" style="border-color:${o.state.c};background:color-mix(in srgb,${o.state.c} 16%,transparent);color:var(--fg)">${actIcon(o)}${actOf(o)[2][0].toUpperCase() + actOf(o)[2].slice(1)}${o.updatedAt ? ", dane " + fmtAgo(o.updatedAt) : ""}</span></div>` : ""}
     ${o.chain && o.chain.killed ? `<p class="note">Kanał ${esc(o.chain.killed.ch)} (${hm(o.chain.killed.t)}): „${esc(String(o.chain.killed.text).slice(0, 160))}”</p>` : ""}
     ${conf != null ? `<div style="display:grid;gap:4px"><span class="note">Pewność danych: ${{ 33: "niska", 66: "średnia", 100: "wysoka" }[conf]}</span><div class="conf"><i style="width:${conf}%"></i></div></div>` : ""}
     ${canReach(o) ? (L => `<div class="reach"><b>Gdzie może dolecieć w ${reachMin(o)[2]} min</b>${L.length ? `<ul>${L.map(x => `<li>${x.n}<span>ok. ${Math.max(1, Math.round(x.m))} min</span></li>`).join("")}</ul>` : "<p>Na tym kursie nie ma większych miast.</p>"}<p>Liczone z obecnej prędkości i kursu. Obiekt może skręcić.</p></div>`)(reachCities(o)) : ""}
@@ -799,7 +809,7 @@ function renderDetail() {
     ${o.areaOnly ? '<p class="note">Źródła podały tylko obwód, bez miejscowości. Dlatego obiekt nie ma punktu na mapie.</p>' : ""}
     ${route && route.pts.length > 1 ? `<div class="row"><button class="btn" id="d-replay" ${replay ? "disabled" : ""}>${replay ? "Odtwarzanie lotu…" : "▶ Odtwórz cały lot"}</button><span class="note">${route.pts.length} punktów, od ${hm(route.pts[0][0])}</span></div>` : '<p class="note">Trasa pojawi się, gdy zbierze się więcej pozycji.</p>'}
     <p class="src">${mode === "hist" ? "Stan z godz. " + hm(histTime) : o.updatedAt ? "Aktualizacja: " + fmtAgo(o.updatedAt) : ""}</p>`)) return;
-  $("d-close").onclick = () => select(null); if ($("d-cam")) $("d-cam").onclick = () => camStart(o.id);
+  $("d-close").onclick = () => select(null); if ($("d-3d")) $("d-3d").onclick = () => open3d(o.id); if ($("d-cam")) $("d-cam").onclick = () => camStart(o.id);
   const rb = $("d-replay"); if (rb) rb.onclick = startReplay;
 }
 const rollT = new WeakMap();
@@ -810,10 +820,10 @@ function roll(el, v) {   // liczba dochodzi do nowej wartości
 }
 function setStat(id, v) { const el = $(id); id === "s-obl" ? el.textContent = v : roll(el, v); el.parentElement.classList.toggle("zero", v === 0 || v === "—") }
 function renderStats() {
-  const c = t => view.filter(o => o.type === t && !o.advisory).reduce((a, o) => a + (o.count > 1 ? o.count : 1), 0);
+  const c = t => view.filter(o => o.type === t && !o.advisory && !isDead(o)).reduce((a, o) => a + (o.count > 1 ? o.count : 1), 0);
   setStat("s-uav", c("uav") + c("recon")); setStat("s-mis", c("missile")); setStat("s-bal", c("ballistic")); setStat("s-kab", c("kab"));
-  const near = view.find(o => o.dist != null && !o.advisory); roll($("s-near"), near ? Math.round(near.dist) : "—"); $("gauge").style.setProperty("--p", near ? Math.round(Math.max(.03, 1 - near.dist / 800) * 100) + "%" : "0%");
-  const n = view.length;
+  const near = view.find(o => o.dist != null && !o.advisory && !isDead(o)); roll($("s-near"), near ? Math.round(near.dist) : "—"); $("gauge").style.setProperty("--p", near ? Math.round(Math.max(.03, 1 - near.dist / 800) * 100) + "%" : "0%");
+  const n = view.filter(o => !isDead(o)).length;
   $("peek-l").innerHTML = curTab !== "teraz" ? TAB_N[curTab] : near ? "Najbliżej Polski" : (live.haveData || mode === "hist") ? "Brak obiektów z pozycją" : "Czekam na dane…";
   $("peek-r").textContent = n ? n + " w powietrzu" : ""
 }
@@ -846,14 +856,9 @@ function renderAlerts(n) {
   setStat("s-obl", new Set(n.items.map(a => a.kind === "o" ? a.name : (a.oblast || (RAION.get(a.key) || {}).o || a.key))).size);
   $("n-al").textContent = n.border.length ? n.border.length + " aktywne" : "brak";
   $("al-list").innerHTML = n.border.length ? n.border.map(b => `<span class="chip">${esc(/ район$/.test(b) ? plRaion(b) : plRegion(b))}</span>`).join("") : '<span class="empty">Brak alarmów w obwodach graniczących z Polską (wołyński, lwowski, zakarpacki).</span>';
-  if (mode === "live" && live.alerts) {
-    if (prevBorder) { for (const b of n.border) if (!prevBorder.includes(b)) addEvent(1, "Alarm lotniczy przy granicy RP", b, "al:" + b + ":" + Math.floor(Date.now() / 60000)); for (const b of prevBorder) if (!n.border.includes(b)) addEvent(0, "Odwołano alarm przy granicy", b, "alx:" + b + ":" + Math.floor(Date.now() / 60000)) }
-    else if (n.border.length) addEvent(1, "Trwa alarm lotniczy przy granicy RP", n.border.join(", "), "alnow:" + n.border.join("|") + ":" + Math.floor(Date.now() / 1800e3));
-    prevBorder = n.border.slice()
-  }
   curBorder = n.border; evalLevel();
 }
-let curBorder = [], prevBorder = null;
+let curBorder = [];
 $("la").onclick = e => { const b = e.target.closest("[data-o]"), g = b && OBL_BY_NAME.get(b.dataset.o); if (!g) return; userMoved = true; if (mobile()) setSheet("peek"); map.flyToBounds(L.polygon(g.g).getBounds(), { ...homePad(), maxZoom: 8, duration: .9 }) };
 const refreshAlerts = () => renderAlerts(mode === "hist" ? normCompact(histAlertsAt(histTime)) : normLiveAlerts(live.alerts));
 
@@ -866,7 +871,7 @@ function renderTicker() {
 
 /* ---------- komunikaty ---------- */
 const BOOT = Date.now();
-const events = store.get("events", []).filter(e => e.t > Date.now() - 24 * 3600e3);
+const events = store.get("events", []).filter(e => e.t > Date.now() - 24 * 3600e3 && !/^(new|mass|lost|al|alx|alnow|tow|news|near\d*|in):/.test(e.k || ""));
 const evKeys = new Set(events.map(e => e.k));
 let unread = 0;
 function addEvent(level, title, body, key, ll, ic) {
@@ -903,7 +908,7 @@ function showBanner(e) {
 renderEvents();
 
 /* ---------- poziom zagrożenia, dźwięk, powiadomienia na ekranie ---------- */
-let soundOn = false, actx = null, lastLevel = -1; const warned = new Set();
+let soundOn = false, actx = null, lastLevel = -1; const warned = new Map();
 let lastSound = 0;
 function tone(f, t0, d, type = "sine", vol = .12, f2) {
   const o = actx.createOscillator(), g = actx.createGain(); o.type = type; o.frequency.setValueAtTime(f, t0); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + d);
@@ -919,9 +924,10 @@ function playAlert(level) {
   } else tone(1318, t, .35, "sine", .08);
 }
 const beep = (n = 1) => playAlert(n >= 5 ? 2 : n >= 2 ? 1 : 0);
-let swReg = null;
+let swReg = null, warnT = store.get("warnT", {});
 async function notify(title, body, tag) {
   try {
+    if (swReg && await swReg.pushManager?.getSubscription().catch(() => null)) return;   // to samo przyśle serwer
     if (!("Notification" in window) || Notification.permission !== "granted") return;
     const opt = { body, tag, renotify: true, icon: "icons/icon-192.png", badge: "icons/badge.png", vibrate: [300, 100, 300, 100, 600] };
     if (swReg) await swReg.showNotification(title, opt); else new Notification(title, opt)
@@ -929,30 +935,89 @@ async function notify(title, body, tag) {
 }
 $("b-snd").onclick = e => { soundOn = !soundOn; try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume() } catch (_) { } e.currentTarget.setAttribute("aria-pressed", soundOn); e.currentTarget.textContent = "Dźwięk: " + (soundOn ? "włączony" : "wyłączony"); if (soundOn) { lastSound = 0; playAlert(1) } };
 setInterval(() => { $("clock").textContent = new Date().toLocaleTimeString("pl-PL") }, 1000);
+// 2: nad Polską; 1: leci do nas i jest blisko (próg z ustawień albo dolot do 45 min) lub nieznany kurs tuż przy granicy; 0: bez znaczenia dla Polski
+function dangerOf(o) {
+  if (o.areaOnly || o.advisory || isDead(o)) return 0; if (o.inPL) return 2;
+  const min = o.speed > 50 ? o.dist / o.speed * 60 : 999;
+  return o.toPL && (o.dist < thr || min <= 45 && o.dist < thr * 2.5) || o.hdg == null && o.dist < thr / 2 ? 1 : 0
+}
+const flightIds = o => o.chain ? o.chain.ids : [o.id];
+function warnAbout(list) {   // wiele obiektów = jeden komunikat; ten sam lot odzywa się ponownie tylko wtedy, gdy zagrożenie wzrośnie
+  const now = Date.now(), fresh = [];
+  for (const o of list) { const l = dangerOf(o); if (!l) continue; const ids = flightIds(o), was = Math.max(0, ...ids.map(i => warned.get(i) || 0)); for (const i of [...ids, o.id]) warned.set(i, Math.max(l, was)); if (l > was) fresh.push({ o, l }) }
+  if (!fresh.length) return; const l = Math.max(...fresh.map(x => x.l)), soon = l === 1 && fresh.some(x => x.o.toPL && x.o.speed > 50 && x.o.dist / x.o.speed <= .25), k = soon ? "s" : l, pause = l === 2 ? 10 : soon ? 15 : 30;
+  if (now - (warnT[k] || 0) < pause * 60000 || l === 1 && now - (warnT[2] || 0) < 15 * 60000 || l === 1 && !soon && now - (warnT.s || 0) < 30 * 60000) return;
+  warnT[k] = now; store.set("warnT", warnT);
+  const all = list.filter(o => dangerOf(o) === l), n = all.reduce((s, o) => s + (o.count > 1 ? o.count : 1), 0), o = all[0], nm = TM(o.type).n, z = zoneList.find(z => z.src === o.id);
+  const title = l === 2 ? (n > 1 ? `${n} ${obiektow(n)} nad Polską` : `${nm} nad Polską`) : n > 1 ? `${n} ${obiektow(n)} z kursem na Polskę` : `${nm} ${Math.round(o.dist)} km od granicy`;
+  const body = l === 2 ? `Okolice m. ${nearestPLCity(o.pos)}. Słuchaj komunikatów RCB.` : `${n > 1 ? "Najbliżej: " : ""}${place(o)}${n > 1 ? `, ${Math.round(o.dist)} km` : ""}.${z ? ` Kierunek: woj. ${z.n}.` : ""}`;
+  addEvent(l, title, body, "thr:" + k + ":" + Math.floor(now / 60000), o.pos, svgOf(o.type)); notify((l === 2 ? "🚨 " : "⚠️ ") + title, body, "sn-threat")
+}
+
+/* ---------- zagrożone strefy: województwa i powiaty podświetlone na mapie ---------- */
+const WOJ_N = ["śląskie", "opolskie", "wielkopolskie", "zachodniopomorskie", "świętokrzyskie", "kujawsko-pomorskie", "podlaskie", "dolnośląskie", "podkarpackie", "małopolskie", "pomorskie", "warmińsko-mazurskie", "łódzkie", "mazowieckie", "lubelskie", "lubuskie"];
+const WOJ_G = (window.MAPX || { woj: [] }).woj, wojAt = p => WOJ_G.findIndex(g => inRing(p, g));
+map.createPane("zone"); map.getPane("zone").style.zIndex = 412; map.getPane("zone").style.pointerEvents = "none";
+const zoneR = L.svg({ pane: "zone", padding: PADV }), zoneLayer = L.layerGroup().addTo(map); let zoneList = [], zoneKey = "", POW = null, powP = 0;
+const RCB_H = 6;   // strona RCB nie zawsze podaje odwołanie, więc alert gaśnie po tylu godzinach
+function rcbCurrent(t) {   // obowiązujące ostrzeżenia o ataku z powietrza w chwili t
+  const out = [];
+  for (const it of rcbState.items || []) {
+    const ups = it.updates || [], u = ups.find(x => x.time) || ups[0]; if (!u) continue;
+    const tm = u.time || ((u.area || "").match(/godz\.?\s*(\d{1,2})[.:](\d{2})/i) || []).slice(1).join(":"), day = +new Date(it.date + "T00:00:00");
+    const t0 = tm ? +new Date(`${it.date}T${tm.padStart(5, "0")}:00`) : day, t1 = tm ? t0 + RCB_H * 3600e3 : day + 864e5;
+    if (u.level === 2 && u.voiv && u.voiv.length && t >= t0 && t < t1) out.push({ it, u, tm, t0 })
+  }
+  return out
+}
+const loadPow = () => { if (POW || powP) return; powP = 1; fetchJSON("pow.json").then(j => { POW = j; zoneKey = ""; evalLevel() }).catch(() => { powP = 0 }) };
+function computeZones(act) {
+  const M = new Map(), t = mode === "hist" ? histTime : Date.now(), put = (i, z) => { const p = M.get(i); if (!p || z.l > p.l || z.l === p.l && (z.min ?? 1e9) < (p.min ?? 1e9)) M.set(i, { ...z, i, n: WOJ_N[i], g: z.g || p && p.g, rcb: z.rcb || p && p.rcb }) };
+  for (const r of rcbCurrent(t)) {
+    loadPow(); const names = (r.u.area.split(/powiat[yów]*\s*:?/i)[1] || "").split(/\.(?:\s|$)/)[0].split(/,|\si\s/).map(x => x.trim()).filter(Boolean);
+    for (const v of r.u.voiv) { const i = WOJ_N.indexOf(v); if (i < 0) continue; const g = POW && names.length ? POW.filter(p => p[1] === v && names.includes(p[0])) : []; put(i, { l: 2, rcb: r, g: g.length ? g.map(p => p[2]) : null, why: `Alert RCB${r.tm ? " z godz. " + r.tm : ""}`, part: g.length }) }
+  }
+  for (const o of act) {
+    const d = dangerOf(o); if (!d) continue; const nm = TM(o.type).n;
+    if (d === 2) { const i = wojAt(o.pos); if (i >= 0) put(i, { l: 2, src: o.id, g: null, why: nm + " nad województwem", min: 0 }); continue }
+    let i = -1, dist = o.dist; if (o.toPL) for (let k = Math.max(5, o.dist - 10); k < o.dist + 120 && i < 0; k += 8) { i = wojAt(move(o.pos, o.hdg, k)); dist = k }
+    if (i < 0) { let m = 1e9; WOJ_G.forEach((g, j) => { for (let q = 0; q < g.length; q += 3) { const w = km(o.pos, g[q]); if (w < m) { m = w; i = j } } }); dist = m }
+    const min = o.speed > 50 ? Math.max(1, Math.round(dist / o.speed * 60)) : null;
+    if (i >= 0) put(i, { l: min != null && min <= 15 && o.toPL ? 2 : 1, src: o.id, why: `${nm}, ${Math.round(o.dist)} km od granicy${min && o.toPL ? `, ok. ${min} min lotu` : ""}`, min })
+  }
+  return [...M.values()].sort((a, b) => b.l - a.l || (a.min ?? 99) - (b.min ?? 99))
+}
+function drawZones() {
+  const key = zoneList.map(z => z.i + ":" + z.l + ":" + (z.g ? z.g.length : 0) + ":" + !!z.rcb).join("|") + isDark(); 
+  if (key !== zoneKey) {
+    zoneKey = key; zoneLayer.clearLayers();
+    for (const z of zoneList) {
+      const c = z.l === 2 ? "#ff1f3a" : "#ff9f1a", o = { renderer: zoneR, pane: "zone", interactive: false, color: c, fillColor: c, fillOpacity: z.l === 2 ? .8 : .55, weight: 3 };
+      if (z.g) { L.polygon(WOJ_G[z.i], { ...o, fillOpacity: .26, weight: 2 }).addTo(zoneLayer); for (const g of z.g) L.polygon(g, { ...o, weight: 1 }).addTo(zoneLayer) } else L.polygon(WOJ_G[z.i], o).addTo(zoneLayer);
+      const b = L.latLngBounds(z.g ? z.g.flat() : WOJ_G[z.i]).getCenter();
+      z.mk = L.marker(b, { zIndexOffset: 1500, keyboard: true, title: `${z.n}: ${z.why}`, icon: L.divIcon({ className: "", html: `<div class="zl l${z.l}"><b>${z.rcb ? "ALERT RCB" : z.l === 2 ? "ZAGROŻENIE" : "UWAGA"}</b><span>${z.n}</span></div>`, iconSize: [0, 0] }) }).on("click", () => openZones()).addTo(zoneLayer)
+    }
+    map.getPane("zone").classList.toggle("red", zoneList.some(z => z.l === 2))
+  }
+  $("zones-sec").hidden = !zoneList.length;
+  setHTML($("zones"), zoneList.map(z => `<button class="zr l${z.l}" data-i="${z.i}"><b>${z.n[0].toUpperCase() + z.n.slice(1)}</b><span>${esc(z.why)}${z.part ? `, ${z.part} ${z.part === 1 ? "powiat" : z.part % 10 > 1 && z.part % 10 < 5 && (z.part < 12 || z.part > 14) ? "powiaty" : "powiatów"}` : ""}</span></button>`).join(""))
+}
+function openZones() { setTab("polska"); if (mobile() && side.dataset.s === "peek") setSheet("half") }
+$("zones").onclick = e => { const b = e.target.closest("[data-i]"); if (!b) return; userMoved = true; if (mobile()) setSheet("peek"); map.flyToBounds(L.latLngBounds(WOJ_G[+b.dataset.i]), { ...homePad(), maxZoom: 8, duration: .8 }) };
+
 function evalLevel() {
-  const act = view.filter(o => !o.areaOnly && !o.advisory && o.status !== "stale");
-  const inside = act.find(o => o.inPL), close = act.find(o => o.dist < thr), toward = act.find(o => o.toPL && o.dist < thr * 2);
-  let l = 0; if (curBorder.length || close || toward || rcbActive) l = 1; if (inside || (close && close.toPL)) l = 2;
+  const act = view.filter(o => !o.areaOnly && !o.advisory && !isDead(o));
+  zoneList = computeZones(act); drawZones();
+  const inside = act.find(o => o.inPL), thrt = act.filter(o => dangerOf(o) === 1).sort((a, b) => a.dist - b.dist), close = thrt[0], rz = zoneList.find(z => z.rcb);
+  const l = inside || zoneList.some(z => z.l === 2) ? 2 : close ? 1 : 0;
   $("level").dataset.l = document.body.dataset.l = l;
-  const nr = act.find(o => o.dist != null), nm0 = nr && TM(nr.type).n.toLowerCase();
-  if (live.haveData || mode === "hist") $("level-t").textContent = inside ? `${TM(inside.type).n} nad Polską` : close ? `${TM(close.type).n} ${Math.round(close.dist)} km od granicy` : toward ? "Obiekt leci w stronę Polski" : curBorder.length ? "Alarm tuż za granicą" : rcbActive ? "Obowiązuje alert RCB" : "Przy granicy spokojnie";
-  const ob = +$("s-obl").textContent || 0;
-  if (live.haveData || mode === "hist") $("level-s").textContent = (inside ? `Okolice m. ${nearestPLCity(inside.pos)}. Słuchaj komunikatów RCB.` : close ? `${place(close)}.${close.toPL ? " Kurs w stronę Polski." : ""}` : nr ? `Najbliżej: ${nm0}, ${place(nr)}.` : "Brak obiektów w powietrzu.") + (ob && !inside && !mobile() ? ` Alarm w ${ob} ${ob === 1 ? "obwodzie" : "obwodach"} Ukrainy.` : "");
-  if (mode !== "live" || !live.haveData) return;
-  for (const o of act) {
-    const nm = TM(o.type).n + (o.count > 1 ? " ×" + o.count : "");
-    const ic = svgOf(o.type);
-    if (o.inPL) addEvent(2, `${nm} nad Polską`, `Okolice m. ${nearestPLCity(o.pos)}. Słuchaj komunikatów RCB.`, "in:" + o.id, o.pos, ic);
-    else if (o.dist < thr) addEvent(o.toPL ? 2 : 1, `${nm} ${Math.round(o.dist)} km od granicy`, `${place(o)}${o.toPL ? ". Kurs w stronę Polski" : ""}.`, "near" + thr + ":" + o.id, o.pos, ic);
-    else if (o.toPL && o.dist < thr * 2.5) addEvent(1, `${nm} leci w stronę Polski`, `${place(o)}, ${Math.round(o.dist)} km od granicy.`, "tow:" + o.id, o.pos, ic);
-    else if (o.dist < 350) addEvent(0, `Nowy obiekt: ${nm}`, `${place(o)}, ${Math.round(o.dist)} km od granicy RP.`, "new:" + o.id, o.pos, ic);
+  const nr = act.find(o => o.dist != null), ready = live.haveData || mode === "hist";
+  if (ready || rz) {
+    $("level-t").textContent = inside ? `${TM(inside.type).n} nad Polską` : rz ? `Alert RCB: ${zoneList.filter(z => z.rcb).map(z => z.n).join(", ")}` : close ? `${TM(close.type).n} ${Math.round(close.dist)} km od granicy` : "Nad Polską spokojnie";
+    $("level-s").textContent = inside ? `Okolice m. ${nearestPLCity(inside.pos)}. Słuchaj komunikatów RCB.` : rz ? "Zagrożenie atakiem z powietrza. Znajdź bezpieczne miejsce." : close ? `Zagrożone: ${zoneList.map(z => z.n).slice(0, 3).join(", ") || place(close)}.` : nr ? `Najbliżej: ${TM(nr.type).n.toLowerCase()}, ${place(nr)}.` : "Brak obiektów w powietrzu."
   }
-  const drones = act.filter(o => o.type === "uav").reduce((a, o) => a + (o.count > 1 ? o.count : 1), 0);
-  if (drones >= 25) addEvent(1, `Zmasowany atak dronów: ${drones} w powietrzu`, "Obserwuj sytuację przy granicy i komunikaty RCB.", "mass:" + Math.floor(Date.now() / 3 / 3600e3));
-  for (const o of act) {
-    const key = o.id + (o.inPL ? ":in" : ":near"); if (!(o.inPL || o.dist < thr) || warned.has(key)) continue; warned.add(key);
-    notify(o.inPL ? `🚨 ${TM(o.type).n} nad Polską` : `⚠️ ${TM(o.type).n} ${Math.round(o.dist)} km od granicy`, o.inPL ? `Okolice m. ${nearestPLCity(o.pos)}.` : `${place(o)}${o.toPL ? ". Kurs w stronę Polski" : ""}.`, (o.inPL ? "in-" : "near-") + o.id)
-  }
+  tabBadges(); if (mode !== "live" || !live.haveData) return;
+  warnAbout(act);
   if (lastLevel !== -1 && l > lastLevel) beep(l === 2 ? 5 : 2); lastLevel = l
 }
 
@@ -977,7 +1042,7 @@ function startWS() {
       stamp("NEPTUN, WebSocket na żywo")
     };
     ws.onerror = fail;
-    ws.onclose = () => { if (done && source === "ws") { setLive("err", "Rozłączono, ponawiam…"); addEvent(0, "Utracono połączenie z NEPTUN", "Ponawiam połączenie automatycznie.", "lost:" + Math.floor(Date.now() / 60000)); source = "none"; setTimeout(connect, Math.min(30000, 3000 * ++wsRetry)) } else fail() }
+    ws.onclose = () => { if (done && source === "ws") { setLive("err", "Rozłączono, ponawiam…"); source = "none"; setTimeout(connect, Math.min(30000, 3000 * ++wsRetry)) } else fail() }
   })
 }
 let pollTimer = null;
@@ -1012,7 +1077,7 @@ function renderRcb() {
   const today = new Date().toISOString().slice(0, 10);
   const it = items[0], ups = it.updates || [], cur = ups.find(u => u.time) || ups[0] || {};
   const lv = it.date === today ? (cur.level ?? 1) : 0;
-  rcbActive = it.date === today && lv === 2;
+  rcbActive = rcbCurrent(Date.now()).length > 0;
   $("rcb-n").textContent = it.date === today ? "dziś" : it.date.split("-").reverse().join(".");
   const upd = u => `<div><time>${u.time ? "godz. " + u.time : "pierwszy komunikat"}</time><q>${esc(u.text || "")}</q>${u.voiv && u.voiv.length ? `<span>Woj.: ${esc(u.voiv.join(", "))}</span>` : ""}</div>`;
   $("rcb").innerHTML = `<div class="rcb l${lv}"><div class="rt"><b>${esc(it.title)}</b><time>${cur.time ? "godz. " + cur.time : esc(it.date)}</time></div>
@@ -1021,7 +1086,7 @@ function renderRcb() {
     ${ups.length > 1 ? `<details><summary>Wcześniejsze komunikaty (${ups.length - 1})</summary>${ups.filter(u => u !== cur).map(upd).join("")}</details>` : ""}
     <a href="${esc(it.url)}" target="_blank" rel="noopener">Pełna treść na gov.pl ↗</a></div>
     ${items.slice(1, 4).map(o => `<a class="nw" style="border-left-color:var(--dim)" href="${esc(o.url)}" target="_blank" rel="noopener"><b>${esc(o.title)}</b><span>${esc(o.date.split("-").reverse().join("."))}</span></a>`).join("")}`;
-  if (it.date === today && cur.text) addEvent(lv, "Alert RCB" + (cur.time ? " (" + cur.time + ")" : ""), cur.text + (cur.voiv && cur.voiv.length ? " Woj.: " + cur.voiv.join(", ") + "." : ""), "rcb:" + it.id + ":" + (cur.time || "0"));
+  if (it.date === today && cur.text && (lv !== 2 || rcbActive)) addEvent(lv, "Alert RCB" + (cur.time ? " (" + cur.time + ")" : ""), cur.text + (cur.voiv && cur.voiv.length ? " Woj.: " + cur.voiv.join(", ") + "." : ""), "rcb:" + it.id + ":" + lv + (cur.time || "0"));
   evalLevel(); tabBadges()
 }
 async function pollRcb() { if (!WORKER) { renderRcb(); return } try { rcbState = await fetchJSON(WORKER + "/api/rcb"); renderRcb() } catch (e) { } }
@@ -1072,7 +1137,7 @@ function renderNews() {
   const groups = new Map();
   for (const n of hits) { if (!n.place || n.t < Date.now() - 48 * 3600e3) continue; const k = n.place.name; const g = groups.get(k) || { name: k, place: n.place, items: [] }; g.items.push(n); if (n.place.how === "village") g.place = n.place; groups.set(k, g) }
   newsGroups = [...groups.values()]; drawNewsPins(); tabBadges();
-  for (const n of hits) if (n.t > Date.now() - 6 * 3600e3) addEvent(n.t > Date.now() - 30 * 60000 ? 1 : 0, (INC[n.kind] || INC.debris).n + ": " + n.title, n.src + (n.place ? " · " + n.place.name : "") + ". Informacja mediów, niepotwierdzona.", "news:" + n.id, n.place ? [n.place.lat, n.place.lon] : null);
+  for (const n of hits) if (n.impact && n.t > Date.now() - 3600e3) addEvent(1, (INC[n.kind] || INC.debris).n + ": " + n.title, n.src + (n.place ? " · " + n.place.name : "") + ". Informacja mediów, niepotwierdzona.", "news:" + n.id, n.place ? [n.place.lat, n.place.lon] : null);
 }
 async function pollNews() { if (!WORKER) { renderNews(); return } try { newsState = await fetchJSON(WORKER + "/api/news"); renderNews() } catch (e) { } }
 
@@ -1091,7 +1156,7 @@ setInterval(() => {   // zapis lokalny co minutę, gdy nie ma serwera
   if (!local.snaps.length || local.snaps[local.snaps.length - 1][0] !== t) local.snaps.push([t, c.rows]);
   const la = local.alerts[local.alerts.length - 1]; if (!la || JSON.stringify(la[1]) !== JSON.stringify(c.al)) local.alerts.push([t, c.al]);
   while (local.snaps.length && local.snaps[0][0] < Date.now() - 24 * 3600e3) local.snaps.shift();
-  if (hist.from !== "worker") useLocal(); computeBars(); drawTrack(); saveLocal();
+  if (scrub) return; if (hist.from !== "worker") useLocal(); computeBars(); drawTrack(); saveLocal();
 }, 20000);
 function useLocal() { hist.snaps = local.snaps; hist.alerts = local.alerts; hist.from = "local"; buildHistIndex() }
 function saveLocal() {
@@ -1099,13 +1164,15 @@ function saveLocal() {
   for (let h = 6; h >= 1; h -= 2) { try { const c = Date.now() - h * 3600e3; localStorage.setItem("sn:hist", JSON.stringify({ snaps: local.snaps.filter(x => x[0] >= c), alerts: local.alerts.slice(-60) })); return } catch (e) { } }
 }
 (function loadLocal() { try { const j = JSON.parse(localStorage.getItem("sn:hist") || "null"); if (j && Array.isArray(j.snaps)) { local.snaps = j.snaps.filter(x => x[0] > Date.now() - 24 * 3600e3); local.alerts = j.alerts || [] } } catch (e) { } })();
+let pendHist = null;   // dane pobrane w trakcie przewijania wchodzą dopiero po puszczeniu palca
+function putHist(j) { if (scrub) { pendHist = j; return } hist.snaps = j.snaps; hist.alerts = j.alerts || []; hist.from = "worker"; hist.loadedAt = Date.now(); buildHistIndex() }
 async function loadHistory(force) {
   if (!WORKER) { useLocal(); drawTrack(); return }
   if (!force && Date.now() - hist.loadedAt < 120000 && hist.from === "worker") return;
   try {
     const j = await fetchJSON(`${WORKER}/api/history?hours=${hist.hours}`, 30000);
-    if (j.snaps && j.snaps.length > 2) { hist.snaps = j.snaps; hist.alerts = j.alerts || []; hist.from = "worker"; hist.loadedAt = Date.now(); buildHistIndex() } else useLocal();
-  } catch (e) { useLocal() }
+    if (j.snaps && j.snaps.length > 2) putHist(j); else if (!scrub) useLocal();
+  } catch (e) { if (!scrub && hist.from !== "worker") useLocal() }
   computeBars(); drawTrack();
 }
 function idxAt(arr, t) { let lo = 0, hi = arr.length - 1, r = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (arr[m][0] <= t) { r = m; lo = m + 1 } else hi = m - 1 } return r }
@@ -1139,7 +1206,8 @@ function histThreatsAt(t) {
   })
 }
 function histAlertsAt(t) { const i = idxAt(hist.alerts, t); return i < 0 ? null : hist.alerts[i][1] }
-const trange = () => { const end = Date.now(); return [end - hist.hours * 3600e3, end] };
+let tfix = 0;   // w historii okno czasu stoi w miejscu, żeby wskaźnik nie uciekał spod palca
+const trange = () => { const end = tfix || Date.now(); return [end - hist.hours * 3600e3, end] };
 let bars = [];
 function computeBars() {
   const [a, b] = trange(), n = Math.max(24, Math.min(144, hist.hours * 12)), w = (b - a) / n; bars = Array.from({ length: n }, () => ({ v: 0, near: false, al: false }));
@@ -1178,26 +1246,47 @@ function drawTrack() {
 function setLabel() {
   const l = $("t-label");
   if (mode === "live") { l.innerHTML = `na żywo<small>${hist.from === "worker" ? "historia: serwer" : hist.from === "local" ? "historia: lokalna" : "—"}</small>`; return }
-  const ago = Math.round((Date.now() - histTime) / 60000);
+  const ago = Math.max(0, Math.round((Date.now() - histTime) / 60000));
   l.innerHTML = `${hm(histTime)}<small>${ago < 60 ? ago + " min temu" : Math.floor(ago / 60) + " h " + (ago % 60) + " min temu"}</small>`;
   $("histtxt").textContent = `Historia · ${new Date(histTime).toLocaleString("pl-PL", { weekday: "short", hour: "2-digit", minute: "2-digit" })}`
 }
-function enterHist(t) {
-  if (!hist.snaps.length) { toast(WORKER ? "Historia jeszcze się wczytuje." : "Historia zapisuje się od chwili otwarcia strony. Wróć za kilka minut."); goLive(); return }
-  const [a] = trange(); histTime = Math.max(Math.max(a, hist.snaps[0][0]), Math.min(Date.now(), t));
+function enterHist(t, quick) {
+  if (!hist.snaps.length) { toast(WORKER ? "Historia jeszcze się wczytuje." : "Historia zapisuje się od chwili otwarcia strony. Wróć za kilka minut."); goLive(); return false }
+  if (!tfix) tfix = Date.now();
+  const [a, b] = trange(); histTime = Math.max(a, hist.snaps[0][0], Math.min(b, t));
   if (mode !== "hist") { mode = "hist"; map.removeLayer(milLayer); document.body.classList.add("history"); $("stage").classList.add("history"); $("histflag").hidden = false; setLive("hist", "Historia (oś czasu)") }
-  recompute(); refreshAlerts(); setLabel(); drawTrack()
+  if (!quick) { recompute(); refreshAlerts() } setLabel(); drawTrack(); return true
 }
 function goLive() {
-  stopPlay(); if (mode === "live") { setLabel(); drawTrack(); return }
+  stopPlay(); tfix = 0; if (mode === "live") { setLabel(); drawTrack(); return }
   mode = "live"; if (milOn) milLayer.addTo(map); document.body.classList.remove("history"); $("stage").classList.remove("history"); $("histflag").hidden = true; $("t-range").value = 1000; liveLabel();
-  recompute(); refreshAlerts(); setLabel(); drawTrack()
+  computeBars(); recompute(); refreshAlerts(); setLabel(); drawTrack()
 }
-$("t-range").addEventListener("pointerdown", () => loadHistory());
-$("t-range").addEventListener("input", e => {
-  const v = +e.target.value; if (v >= 998) { goLive(); return }
-  stopPlay(); const [a, b] = trange(); enterHist(a + (b - a) * v / 1000)
+/* przewijanie palcem: własna obsługa zamiast suwaka przeglądarki; rysunek osi od razu, mapa najwyżej co 90 ms */
+let scrub = null, heavyT = 0, heavyAt = 0; const trk = document.querySelector(".track"), bub = $("t-bub");
+function heavy() { if (heavyT) return; heavyT = setTimeout(() => { heavyT = 0; heavyAt = performance.now(); if (mode === "hist") { recompute(); refreshAlerts() } }, Math.max(0, 90 - (performance.now() - heavyAt))) }
+function bubble(x, w, txt) { bub.hidden = false; bub.textContent = txt; const h = bub.offsetWidth / 2; bub.style.transform = `translateX(${Math.round(Math.max(h, Math.min(w - h, x)) - h)}px)` }
+function scrubTo(cx0) {
+  const w = scrub.w, x = Math.max(0, Math.min(w, cx0 - scrub.left - scrub.off)), [a, b] = trange(), f = x / w; scrub.live = f > .985;
+  if (scrub.live) { bubble(w, w, "Na żywo"); if (mode === "hist") { histTime = b; setLabel(); drawTrack() } return }
+  if (!enterHist(a + (b - a) * f, true)) { scrub = null; bub.hidden = true; return }
+  $("t-range").value = Math.round(f * 1000); bubble(x, w, hm(histTime)); heavy()
+}
+trk.addEventListener("pointerdown", e => {
+  if (e.button || scrub) return; e.preventDefault(); stopPlay(); const r = trk.getBoundingClientRect(), [a, b] = trange(), cur = (mode === "hist" ? (histTime - a) / (b - a) : 1) * r.width, dx = e.clientX - r.left - cur;
+  scrub = { id: e.pointerId, left: r.left, w: r.width, off: Math.abs(dx) < 24 ? dx : 0, x: e.clientX, raf: 0, live: mode === "live" }; tfix = tfix || Date.now();
+  try { trk.setPointerCapture(e.pointerId) } catch (_) { } trk.classList.add("on"); document.body.classList.add("scrub"); if (!scrub.off || mode === "hist") scrubTo(e.clientX)
 });
+trk.addEventListener("pointermove", e => { if (!scrub || e.pointerId !== scrub.id) return; scrub.x = e.clientX; if (!scrub.raf) scrub.raf = requestAnimationFrame(() => { if (!scrub) return; scrub.raf = 0; scrubTo(scrub.x) }) });
+function scrubEnd(e) {
+  if (!scrub || e.pointerId !== scrub.id) return; cancelAnimationFrame(scrub.raf); if (e.type === "pointerup" && e.clientX !== scrub.x) scrubTo(e.clientX); const lv = !scrub || scrub.live; scrub = null; trk.classList.remove("on"); document.body.classList.remove("scrub"); bub.hidden = true;
+  if (pendHist) { const j = pendHist; pendHist = null; putHist(j); computeBars() }
+  if (lv) goLive(); else { clearTimeout(heavyT); heavyT = 0; recompute(); refreshAlerts(); setLabel(); drawTrack() }
+  loadHistory()
+}
+for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) trk.addEventListener(t, scrubEnd);
+// klawiatura: strzałki na suwaku
+$("t-range").addEventListener("input", e => { const v = +e.target.value; if (v >= 998) { goLive(); return } stopPlay(); tfix = tfix || Date.now(); const [a, b] = trange(); if (enterHist(a + (b - a) * v / 1000, true)) heavy() });
 $("t-live").onclick = goLive; $("hist-back").onclick = goLive;
 $("t-hours").onchange = e => { hist.hours = +e.target.value; store.set("hours2", hist.hours); hist.loadedAt = 0; loadHistory(true) };
 let playing = false, lastPT = 0, lastFull = 0;
@@ -1221,7 +1310,7 @@ $("t-play").onclick = async () => {
   playing = true; lastPT = 0; requestAnimationFrame(playStep)
 };
 new ResizeObserver(() => drawTrack()).observe($("t-canvas"));
-setInterval(() => { computeBars(); drawTrack(); if (mode === "hist") setLabel() }, 30000);
+setInterval(() => { if (scrub) return; computeBars(); drawTrack(); if (mode === "hist") setLabel() }, 30000);
 let toastT; function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 4000) }
 
 /* ---------- powiadomienia w tle (Web Push) ---------- */
@@ -1229,7 +1318,7 @@ const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platfor
 const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 const pushOK = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 const PREFS = ["inPL", "near", "toward", "border", "rcb", "news"];
-const savedPrefs = store.get("prefs", {}); for (const k of PREFS) if (savedPrefs[k] === false) $("p-" + k).checked = false;
+const savedPrefs = store.get("prefs", {}), calm = !store.get("calm23", false); if (calm) { savedPrefs.border = false; savedPrefs.news = false } for (const k of PREFS) if (savedPrefs[k] === false) $("p-" + k).checked = false;
 const prefs = () => ({ thr, ...Object.fromEntries(PREFS.map(k => [k, $("p-" + k).checked])) });
 function pushStatus(text, cls = "") { const p = $("push-status"); p.textContent = text; p.className = "note " + cls }
 const b64ToU8 = s => { const p = "=".repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(b, c => c.charCodeAt(0)) };
@@ -1284,6 +1373,7 @@ function prefsChanged() {
   prefT = setTimeout(async () => { const sub = await currentSub().catch(() => null); if (sub) post("/api/subscribe", { subscription: sub.toJSON(), prefs: prefs() }).then(() => pushStatus("Zapisano ustawienia powiadomień.", "ok")).catch(() => { }) }, 600)
 }
 for (const k of PREFS) $("p-" + k).onchange = prefsChanged;
+if (calm) setTimeout(() => { store.set("calm23", true); prefsChanged() }, 4000);
 $("i-thr").onchange = e => { thr = +e.target.value; store.set("thr", thr); recompute(); prefsChanged() };
 
 /* ---------- stan serwera ---------- */
@@ -1305,7 +1395,6 @@ const SUN = '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="3.2" fill="curren
 function setTheme(t) {
   store.set("theme", t); const dk = t === "dark" || t === "auto" && sysDark.matches; document.documentElement.dataset.theme = dk ? "dark" : "light";
   $("theme-btn").innerHTML = dk ? SUN : MOON; $("theme-btn").title = dk ? "Włącz jasny motyw" : "Włącz ciemny motyw"; $("theme-btn").setAttribute("aria-label", $("theme-btn").title);
-  $("mb-theme").textContent = (dk ? "ciemny" : "jasny") + (t === "auto" ? " (auto)" : "");
   for (const b of $("theme-seg").querySelectorAll("button")) b.setAttribute("aria-pressed", b.dataset.t === t);
   styleBase(); applyLayers(); if (map.hasLayer(streets)) streets.setUrl(streetUrl()); updStreets(); lastAlertsKey = ""; refreshAlerts(); if (live.haveData || mode === "hist") recompute(); drawTrack()
 }
@@ -1443,13 +1532,6 @@ const milKind = a => { for (const [re, n, c, j] of MIL_KIND) if (re.test(a.t || 
 let milState = { ac: [], trails: {} }, milOn = store.get("milOn", true) !== false; const milLayer = L.layerGroup().addTo(map), milMk = new Map();
 $("mil-on").checked = milOn; $("mil-on").onchange = e => { milOn = e.target.checked; store.set("milOn", milOn); renderMil() };
 const milPos = (a, now) => { if (!a.gs || a.trk == null) return [a.lat, a.lon]; const h = Math.min(90, Math.max(0, (now - (a.ts || milState.t)) / 1000)) / 3600; return move([a.lat, a.lon], a.trk, a.gs * 1.852 * h) };
-function milCard(a) {
-  const alt = a.alt != null ? Math.round(a.alt * .3048).toLocaleString("pl-PL") + " m" : "—", sp = a.gs ? Math.round(a.gs * 1.852) + " km/h" : "—";
-  const ph = a.ph && a.ph.src ? `<a class="mph" href="${esc(a.ph.link || "https://www.planespotters.net/")}" target="_blank" rel="noopener"><img src="${esc(a.ph.src)}" alt="${esc(a.d || a.t)}" loading="lazy" referrerpolicy="no-referrer"><span>© ${esc(a.ph.by || "Planespotters.net")} · Planespotters.net</span></a>` : `<div class="mph none" style="--mc:${a.k.c}">${JET(a.k.j)}<span>brak zdjęcia tego egzemplarza</span></div>`;
-  return `<div class="mcard" style="--mc:${a.k.c}">${ph}<div class="mbody"><div class="mt"><b>${esc(a.cs || a.r || a.h.toUpperCase())}</b><span class="tag" style="background:color-mix(in srgb,${a.k.c} 20%,transparent);color:${a.k.c}">${a.k.n}</span></div><div class="ms">${esc(a.d || a.t || "")}${a.r ? " · " + esc(a.r) : ""}</div>
-    <div class="kv mkv"><div><span>Wysokość</span><b>${alt}</b></div><div><span>Prędkość</span><b>${sp}</b></div><div><span>Kurs</span><b>${a.trk != null ? Math.round(a.trk) + "° " + dirName(a.trk) : "—"}</b></div></div>
-    ${a.sq === "7700" ? '<p class="note" style="color:#ff3b4e"><b>SQUAWK 7700 – sytuacja awaryjna</b></p>' : ""}</div></div>`
-}
 function renderMil() {
   const now = Date.now(), list = (milState.ac || []).filter(a => inPL([a.lat, a.lon])).map(a => ({ ...a, k: milKind(a), dist: 0 })).sort((a, b) => (b.alt || 0) - (a.alt || 0));
   $("mil-n").textContent = list.length ? list.length + " nad Polską" : "brak";
@@ -1460,13 +1542,13 @@ function renderMil() {
   if (milOn) for (const a of list) {
     seen.add(a.h); const html = `<div class="mil" style="--mc:${a.k.c};--r:${Math.round(a.trk || 0)}deg">${JET(a.k.j)}<em>${esc(a.cs || a.t || "MIL")}${a.alt != null ? " · FL" + Math.round(a.alt / 100) : ""}</em></div>`;
     let mk = milMk.get(a.h);
-    if (!mk) { mk = L.marker(milPos(a, now), { keyboard: false, zIndexOffset: 900, icon: L.divIcon({ className: "", html, iconSize: [30, 30], iconAnchor: [15, 15] }) }).bindPopup("", { className: "tip-pop mpop", maxWidth: 300, minWidth: 260 }).addTo(milLayer); milMk.set(a.h, mk) }
+    if (!mk) { mk = L.marker(milPos(a, now), { keyboard: false, zIndexOffset: 900, icon: L.divIcon({ className: "", html, iconSize: [30, 30], iconAnchor: [15, 15] }) }).on("click", () => open3d("mil:" + a.h)).addTo(milLayer); milMk.set(a.h, mk) }
     else if (mk._h !== html) mk.setIcon(L.divIcon({ className: "", html, iconSize: [30, 30], iconAnchor: [15, 15] }));
-    mk._h = html; mk._a = a; mk.setPopupContent(milCard(a));
+    mk._h = html; mk._a = a;
   }
   for (const [h, mk] of milMk) if (!seen.has(h)) { milLayer.removeLayer(mk); milMk.delete(h) }
 }
-$("mil").addEventListener("click", e => { const b = e.target.closest(".mi"); if (!b) return; const mk = milMk.get(b.dataset.h); if (mk) { userMoved = true; if (mobile()) setSheet("peek"); map.flyTo(mk.getLatLng(), Math.max(map.getZoom(), 7), { duration: .8 }); setTimeout(() => mk.openPopup(), 900) } });
+$("mil").addEventListener("click", e => { const b = e.target.closest(".mi"); if (!b) return; const mk = milMk.get(b.dataset.h); if (mk) { userMoved = true; if (mobile()) setSheet("peek"); map.flyTo(mk.getLatLng(), Math.max(map.getZoom(), 7), { duration: .8 }); open3d("mil:" + b.dataset.h) } });
 // płynny ruch samolotów i ich ślady (rysowane w klatce radaru)
 function drawMil(PP) {
   if (!milOn || !milState.ac) return; const now = Date.now();
@@ -1498,15 +1580,15 @@ function renderSky() {
   setHTML($("sky"), `<svg viewBox="0 0 300 300" role="img" aria-label="Kierunki obiektów od miejsca ${esc(C.n)}">${ring}${wed}${side}${A.map(x => { const p = pt(x.b, rr(x.d)), m = TM(x.o.type); return `<circle class="ob" data-id="${esc(x.o.id)}" cx="${p[0]}" cy="${p[1]}" r="${x === n ? 8 : 6}" fill="${m.c}"><title>${m.n}, ${Math.round(x.d)} km</title></circle>` }).join("")}<circle class="ct" cx="150" cy="150" r="5"/></svg><p class="skyt">${n ? `Najbliżej: <b>${TM(n.o.type).n.toLowerCase()}, ${Math.round(n.d)} km</b>. Kierunek: ${DIR_PL[Math.round(n.b / 45) % 8]}.` : live.haveData ? "Brak obiektów w powietrzu." : "Czekam na dane."}</p>`)
 }
 $("sky-src").onclick = e => { const b = e.target.closest("[data-s]"); if (b) { skyAt = b.dataset.s; store.set("skyAt", skyAt); renderSky() } };
-$("sky").onclick = e => { const b = e.target.closest("[data-id]"); if (b) select(b.dataset.id) };
+$("sky").onclick = e => { const b = e.target.closest("[data-id]"); if (b) openObj(b.dataset.id) };
 function renderPlaces() {
   if (curTab === "miejsca") renderSky();
-  plcLayer.clearLayers(); const act = view.filter(o => !o.areaOnly && !o.advisory && o.status !== "stale" && o.pos), ready = live.haveData || mode === "hist";
+  plcLayer.clearLayers(); const act = view.filter(o => !o.areaOnly && !o.advisory && !isDead(o) && o.pos), ready = live.haveData || mode === "hist";
   $("plc-n0").textContent = places.length ? places.length + " z 8" : "";
   setHTML($("plc"), places.map(p => {
     const t = [p.lat, p.lon], near = act.map(o => ({ o, d: km(t, o.pos) })).sort((a, b) => a.d - b.d)[0], inc = act.map(o => ({ o, t: etaTo(o, t) })).filter(x => x.t).sort((a, b) => a.t - b.t)[0], hot = near && near.d < meRadius;
     L.marker(t, { keyboard: false, interactive: false, icon: L.divIcon({ className: "", html: `<div class="plm${hot ? " hot" : ""}"><i></i>${esc(p.n)}</div>`, iconSize: null, iconAnchor: [6, 6] }) }).addTo(plcLayer);
-    if (hot && mode === "live") { const c = near.d < meRadius / 2 ? 2 : 1; addEvent(c, `${p.n}: ${TM(near.o.type).n.toLowerCase()} ${Math.round(near.d)} km stąd`, place(near.o) + ".", `plc:${p.id}:${near.o.id}:${c}`, near.o.pos, svgOf(near.o.type)) }
+    if (hot && mode === "live") { const c = near.d < meRadius / 2 ? 2 : 1; addEvent(c, `${p.n}: ${TM(near.o.type).n.toLowerCase()} ${Math.round(near.d)} km stąd`, place(near.o) + ".", `plc:${p.id}:${c}:${Math.floor(Date.now() / 36e5)}`, near.o.pos, svgOf(near.o.type)) }
     return `<div class="plr${hot ? " hot" : ""}"><button data-go="${p.id}"><b>${esc(p.n)}</b><b class="d">${near ? Math.round(near.d) + " km" : ready ? "czysto" : "—"}</b><span>${near ? `Najbliżej: ${TM(near.o.type).n.toLowerCase()}, ${esc(place(near.o))}.` : ready ? "Brak obiektów w powietrzu." : "Czekam na dane."}</span>${inc ? `<span class="inc">Leci w tę stronę: ${TM(inc.o.type).n.toLowerCase()}, dolot za <b data-eta="${inc.t}">${fmtEta(inc.t)}</b></span>` : near ? "<span>Nic nie leci w tę stronę.</span>" : ""}</button><button class="del" data-del="${p.id}" aria-label="Usuń ${esc(p.n)}">✕</button></div>`
   }).join("") || '<span class="empty">Dodaj dom, pracę albo miejsce bliskich. Zobaczysz, jak daleko jest najbliższy obiekt i czy coś leci w tę stronę.</span>')
 }
@@ -1538,10 +1620,10 @@ function renderMe() {
   $("me-btn").textContent = "Wyłącz lokalizację"; $("s-me").parentElement.hidden = false; if (typeof drawRings === "function" && LY.rings && !ringLayer.getLayers().length) drawRings();
   L.circle([me.lat, me.lon], { radius: meRadius * 1000, color: "#38a8ff", weight: 1, dashArray: "4 6", fill: false, interactive: false }).addTo(meLayer);
   L.marker([me.lat, me.lon], { keyboard: false, interactive: false, icon: L.divIcon({ className: "", html: '<div class="memk"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }) }).addTo(meLayer);
-  const act = view.filter(o => !o.areaOnly && !o.advisory && o.pos).map(o => ({ o, d: km([me.lat, me.lon], o.pos) })).sort((a, b) => a.d - b.d), n = act[0];
+  const act = view.filter(o => !o.areaOnly && !o.advisory && !isDead(o) && o.pos).map(o => ({ o, d: km([me.lat, me.lon], o.pos) })).sort((a, b) => a.d - b.d), n = act[0];
   setStat("s-me", n ? Math.round(n.d) + " km" : "—");
   box.innerHTML = n ? `Najbliżej Ciebie: <b>${esc(TM(n.o.type).n)}</b>, <b>${Math.round(n.d)} km</b> (${esc(place(n.o))}).` : "Brak obiektów w powietrzu.";
-  if (n && n.d < meRadius && mode === "live") addEvent(n.d < meRadius / 2 ? 2 : 1, `${TM(n.o.type).n} ${Math.round(n.d)} km od Ciebie`, place(n.o) + ".", "me:" + n.o.id + ":" + (n.d < meRadius / 2 ? 2 : 1), n.o.pos, svgOf(n.o.type));
+  if (n && n.d < meRadius && mode === "live") addEvent(n.d < meRadius / 2 ? 2 : 1, `${TM(n.o.type).n} ${Math.round(n.d)} km od Ciebie`, place(n.o) + ".", "me:" + (n.d < meRadius / 2 ? 2 : 1) + ":" + Math.floor(Date.now() / 36e5), n.o.pos, svgOf(n.o.type));
 }
 $("me-btn").onclick = () => {
   if (me) { me = null; store.set("me", null); renderMe(); if (typeof drawRings === "function") drawRings(); return }
@@ -1753,7 +1835,7 @@ function setTab(t, save = true) {
 $("tabs").addEventListener("click", e => { const b = e.target.closest("button[data-t]"); if (!b) return; setTab(b.dataset.t); if (mobile() && side.dataset.s === "peek") setSheet("half") });
 function tabBadges() {
   const k = $("tb-kom"); k.hidden = !unread; k.textContent = unread > 99 ? "99+" : unread;
-  const hot = rcbActive || (newsState.items || []).some(n => n.impact && n.t > Date.now() - 6 * 3600e3);
+  const hot = zoneList.length || (newsState.items || []).some(n => n.impact && n.t > Date.now() - 6 * 3600e3);
   $("tb-pl").hidden = !hot; if ($("bn-pl")) { $("bn-pl").hidden = !hot; const c = $("bn-kom"); c.hidden = !unread; c.textContent = unread > 99 ? "99+" : unread }
 }
 
@@ -1803,7 +1885,7 @@ for (const b of document.querySelectorAll("[data-sig]")) b.onclick = () => playS
 /* ---------- warstwy mapy: noc i dzień, opady, pierścienie, linijka ---------- */
 const nightR = L.canvas({ pane: "night", padding: PADV }); map.createPane("night"); map.getPane("night").style.zIndex = 405; map.getPane("night").style.pointerEvents = "none";
 map.createPane("rain"); map.getPane("rain").style.zIndex = 404; map.getPane("rain").style.pointerEvents = "none";
-let LY = { night: true, rain: false, alarms: true, news: true, places: true, rings: false, ...store.get("layers", {}) };
+let LY = { night: true, rain: false, alarms: true, news: true, places: true, rings: false, ...store.get("layers", {}), rings: false };
 const nightLayer = L.layerGroup(), ringLayer = L.layerGroup();
 // granica dnia i nocy z położenia Słońca (dokładność ok. 1°)
 function nightPolygon(t = new Date()) {
@@ -1846,11 +1928,12 @@ function applyLayers() {
   tog(nightLayer, LY.night); drawNight(); tog(alertLayer, LY.alarms); tog(areaLayer, LY.alarms); tog(newsLayer, LY.news); tog(plcLayer, LY.places); tog(ringLayer, LY.rings); drawRings(); updRain();
   if (milOn !== LY.mil) { milOn = LY.mil; store.set("milOn", milOn); $("mil-on").checked = milOn; if (mode === "live") tog(milLayer, milOn); renderMil() }
   if (heatOn !== LY.heat) { heatOn = LY.heat; store.set("heatOn", heatOn); $("heat-on").checked = heatOn; if (heatOn && !stats) loadStats(); drawHeat() }
-  for (const c of document.querySelectorAll("#lay [data-ly]")) c.checked = !!LY[c.dataset.ly];
+  for (const c of document.querySelectorAll("#lay [data-ly]")) c.checked = c.dataset.ly === "old" ? showOld : c.dataset.ly === "pl" ? onlyPL : !!LY[c.dataset.ly];
   for (const b of document.querySelectorAll("#map-style button")) b.setAttribute("aria-pressed", b.dataset.st === mapStyle);
 }
 LY.mil = milOn; LY.heat = heatOn;
-$("lay").addEventListener("change", e => { const k = e.target.dataset.ly; if (!k) return; LY[k] = e.target.checked; store.set("layers", { night: LY.night, rain: LY.rain, alarms: LY.alarms, news: LY.news, places: LY.places, rings: LY.rings });
+$("lay").addEventListener("change", e => { const k = e.target.dataset.ly; if (!k) return;
+  if (k === "old" || k === "pl") { if (k === "old") { showOld = e.target.checked; store.set("showOld", showOld) } else { onlyPL = e.target.checked; store.set("onlyPL", onlyPL) } renderMarkers(); renderList(); renderMini(); renderLost(); return } LY[k] = e.target.checked; store.set("layers", { night: LY.night, rain: LY.rain, alarms: LY.alarms, news: LY.news, places: LY.places, rings: LY.rings });
   if (k === "rings" && LY.rings && !me) { $("lay-note").textContent = "Pierścienie rysuję wokół Twojej lokalizacji – zezwól na nią."; $("me-btn").click() } applyLayers() });
 $("map-style").addEventListener("click", e => { const b = e.target.closest("button[data-st]"); if (!b) return; mapStyle = b.dataset.st; store.set("mapStyle", mapStyle); styleBase(); updStreets(); applyLayers();
   if (mapStyle !== "radar" && map.getZoom() < 6) { userMoved = true; map.flyTo(map.getCenter(), 6.5, { duration: .6 }) } });
@@ -1893,10 +1976,7 @@ $("more").addEventListener("click", e => {
   const b = e.target.closest("button[data-go]"); $("more").hidden = true; if (!b) return; const g = b.dataset.go;
   if (g === "share") return openShare(1);
   if (g === "film") return openFilm();
-  if (g === "theme") return $("theme-btn").click();
   if (g === "layers") { setSheet("peek"); return toggleLay(true) }
-  if (g === "home") { setSheet("peek"); return $("b-home").click() }
-  if (g === "sound") { $("b-snd").click(); $("mb-snd").textContent = soundOn ? "włączony" : "wyłączony"; return }
   setTab(g); if (side.dataset.s === "peek") setSheet("half"); syncNav()
 });
 
