@@ -4,8 +4,8 @@
    - pamięć podręczna pozwala otworzyć aplikację bez sieci (dane i tak wymagają internetu). */
 importScripts("config.js");
 const WORKER = ((self.SN_CONFIG || {}).worker || "").replace(/\/+$/, "");
-const CACHE = "sn-v24";
-const SHELL = ["./", "index.html", "app.js", "view3d.js", "pow.json", "geo.js", "mapx.js", "ua.js", "leaflet.css", "ui.css", "config.js", "manifest.webmanifest", "icons/icon-192.png", "icons/badge.png"];
+const CACHE = "sn-v25";
+const SHELL = ["./", "index.html", "app.js", "view3d.js", "pow.json", "geo.js", "mapx.js", "ua.js", "leaflet.css", "ui.css", "config.js", "manifest.webmanifest", "icons/icon-192.png", "icons/badge.png", ...["uav", "recon", "missile", "ballistic", "kab", "mig31k"].map(k => `icons/t/${k}.webp`), "models/uav.bin"];
 
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {})); self.skipWaiting() });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())) });

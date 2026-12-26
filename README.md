@@ -52,3 +52,7 @@ To nie jest oficjalny system ostrzegania. Pozycje są przybliżone i mogą być 
 Dane: [Карта повітряних тривог — NEPTUN](https://neptun.in.ua/)
 
 Granice województw: GUGiK (PRG) przez [ppatrzyk/polska-geojson](https://github.com/ppatrzyk/polska-geojson). Rzeki i jeziora: [Natural Earth](https://www.naturalearthdata.com/).
+
+## Modele 3D i ikony
+
+Źródła są w `tools/modele` (Python + `bpy`, czyli Blender). `build.py nazwa export` i `pack.py` tworzą `site/models/*.bin`, a `icons.py nazwa:top` lub `nazwa:3d` i `post.py` tworzą `site/icons/t/*.webp`. Kształt Shaheda-136 wzorowany na rysunku z Wikimedia Commons (Shahed-136-350-250draw.svg, CC BY 4.0).

@@ -1,5 +1,5 @@
 /* Strażnik Nieba: widok 3D obiektu z lotu ptaka.
-   Ziemia to kafelki mapy ułożone w przestrzeni (CSS matrix3d), a model, trasa i strefy rysuje canvas tą samą kamerą.
+   Ziemia to kafelki mapy ułożone w przestrzeni (CSS matrix3d), trasę i strefy rysuje canvas, a model WebGL, wszystko tą samą kamerą.
    Jednostka: kilometr względem punktu A; x = wschód, y = północ, z = w górę. */
 (() => {
   const box = $("v3"), scene = $("v3s"), ground = $("v3g"), fog = $("v3f"), cv3 = $("v3c"), g = cv3.getContext("2d"), KMT = 40075.017;
@@ -7,36 +7,65 @@
   const C = { az: 0, pi: 25, d: 9, free: false };   // azymut względem kursu, pochylenie i odległość kamery
   const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
 
-  /* ---------- modele: trójkąty [a, b, c, jasność]; dziób w stronę +y, długość ok. 1 ---------- */
-  const tube = (prof, n = 10, x0 = 0, z0 = 0) => { const T = []; for (let i = 0; i < prof.length - 1; i++) for (let k = 0; k < n; k++) { const P = (j, q) => { const a = q / n * 6.2832, [y, r] = prof[j]; return [x0 + Math.cos(a) * r, y, z0 + Math.sin(a) * r] }, a = P(i, k), b = P(i, k + 1), c = P(i + 1, k + 1), d = P(i + 1, k); T.push([a, b, c, 1], [a, c, d, 1]) } return T };
-  const slab = (pts, t = .012, s = 1) => {   // płat z obrysu [x,y,z]
-    const T = [], up = pts.map(p => [p[0], p[1], p[2] + t]), dn = pts.map(p => [p[0], p[1], p[2] - t]);
-    for (let i = 1; i < pts.length - 1; i++) T.push([up[0], up[i], up[i + 1], s], [dn[0], dn[i + 1], dn[i], s * .8]);
-    for (let i = 0; i < pts.length; i++) { const j = (i + 1) % pts.length; T.push([up[i], up[j], dn[j], s * .85], [up[i], dn[j], dn[i], s * .85]) } return T
-  };
-  const both = pts => [...slab(pts), ...slab(pts.map(p => [-p[0], p[1], p[2]]))];
-  const fin = (x, y0, y1, h, t = .012, sw = .06) => { const a = [[x - t, y0, 0], [x - t, y1, 0], [x - t, y0 - sw + .02, h], [x - t, y0 - sw + (y1 - y0) * .5 + .02, h]], b = a.map(p => [p[0] + 2 * t, p[1], p[2]]), q = (v, s) => [[v[0], v[1], v[3], s], [v[0], v[3], v[2], s]]; return [...q(a, .85), ...q(b, .85), [a[1], b[1], b[3], 1], [a[1], b[3], a[3], 1], [a[2], a[3], b[3], 1], [a[2], b[3], b[2], 1]] };
-  const cross = (y0, y1, w) => [...both([[.03, y1, 0], [w, y0, 0], [w, y0 - .05, 0], [.03, y0 - .03, 0]]), ...fin(0, y0 - .03, y1, w)];
-  const MODEL = {
-    uav: () => [...both([[0, .46, 0], [.07, .3, 0], [.5, -.3, 0], [.5, -.42, 0], [0, -.38, 0]]), ...tube([[.55, .005], [.46, .045], [.2, .07], [-.35, .07], [-.46, .05]]), ...fin(.49, -.46, -.26, .15), ...fin(-.49, -.46, -.26, .15), ...fin(.49, -.46, -.26, -.1), ...fin(-.49, -.46, -.26, -.1)],
-    recon: () => [...both([[0, .12, .04], [.72, .06, .05], [.72, -.03, .05], [0, -.08, .04]]), ...tube([[.42, .01], [.34, .06], [.05, .07], [-.3, .03], [-.48, .02]]), ...both([[0, -.38, 0], [.2, -.42, .02], [.2, -.5, .02], [0, -.5, 0]]), ...fin(0, -.5, -.36, .17)],
-    missile: () => [...tube([[.55, .004], [.48, .04], [.36, .056], [-.42, .056], [-.5, .04]]), ...both([[.05, .08, 0], [.36, -.06, 0], [.36, -.12, 0], [.05, -.04, 0]]), ...cross(-.46, -.34, .17), ...tube([[-.18, .04], [-.42, .04]], 8, 0, -.09)],
-    ballistic: () => [...tube([[.6, .003], [.4, .05], [.25, .075], [-.45, .075], [-.52, .055]]), ...cross(-.5, -.3, .2)],
-    kab: () => [...tube([[.45, .01], [.36, .075], [.1, .095], [-.3, .085], [-.46, .04]]), ...both([[.05, .16, .1], [.46, .0, .1], [.46, -.06, .1], [.05, .04, .1]]), ...cross(-.44, -.28, .2)],
-    jet: () => [...tube([[.62, .004], [.46, .045], [.25, .07], [-.45, .07], [-.52, .05]]), ...both([[.05, .16, 0], [.42, -.24, 0], [.42, -.33, 0], [.05, -.28, 0]]), ...both([[.05, -.32, 0], [.22, -.5, 0], [.22, -.56, 0], [.05, -.5, 0]]), ...fin(.09, -.5, -.28, .2), ...fin(-.09, -.5, -.28, .2)],
-    cargo: () => [...tube([[.56, .01], [.5, .055], [.4, .075], [-.25, .075], [-.5, .025]]), ...both([[.04, .17, .05], [.62, -.06, .07], [.62, -.12, .07], [.04, -.03, .05]]), ...both([[0, -.36, .04], [.22, -.46, .05], [.22, -.52, .05], [0, -.48, .04]]), ...fin(0, -.5, -.34, .24), ...tube([[.12, .035], [-.03, .03]], 8, .22, .01), ...tube([[.12, .035], [-.03, .03]], 8, -.22, .01)],
-    heli: () => [...tube([[.36, .02], [.26, .11], [-.02, .12], [-.14, .04], [-.55, .02]]), ...fin(0, -.56, -.44, .17), ...slab([[-.03, .55, .17], [.03, .55, .17], [.03, -.45, .17], [-.03, -.45, .17]], .005), ...slab([[-.5, .08, .17], [.5, .08, .17], [.5, .02, .17], [-.5, .02, .17]], .005)]
-  };
-  MODEL.mig31k = MODEL.jet; MODEL.tank = MODEL.awacs = MODEL.cargo; MODEL.fight = MODEL.jet; MODEL.unknown = MODEL.missile; const cache = {}, mesh = k => cache[k] || (cache[k] = (MODEL[k] || MODEL.unknown)());
+  /* ---------- modele: siatki z Blendera (models/*.bin), rysowane w WebGL z tą samą kamerą ---------- */
+  // plik: długość nagłówka, nagłówek JSON, wierzchołki po 16 B (pozycja + zacienienie, normalna + metal, kolor + chropowatość), indeksy; dziób w stronę +y, największy wymiar od środka = 1
+  const REAL = { uav: "Shahed-136, 3,5 × 2,5 m", recon: "Orłan-10, 2 × 3,1 m", missile: "Ch-101, 7,5 m", ballistic: "Iskander 9M723, 7,3 m", kab: "FAB-500 z modułem UMPK", mig31k: "MiG-31K z Kindżałem, 21,6 m", fight: "F-16, 15 m", tank: "A330 MRTT, 59 m", tank4: "KC-135, 41,5 m", awacs: "E-3 AWACS, 46,6 m", biz: "samolot rozpoznawczy", c17: "C-17, 53 m", cargo: "C-130J, 29,8 m", heli: "UH-60 Black Hawk", unknown: "" };
+  const MILM = [[/^(K35R|KC35|RC35|R135|E8|E6)/, "tank4"], [/^E3/, "awacs"], [/^(GLF5|CL60|RQ4|Q4|MQ9|RQ1|B350|PC12|SIRA)/, "biz"], [/^(C17|C5M|IL76|A124)/, "c17"], [/^(B762|E7|E737|P8|KC46|K46|A332|MRTT|A3ST|KC10|DC10|KC30)/, "tank"]];
+  const milModel = (t, j) => (MILM.find(m => m[0].test(t || "")) || [0, j === "isr" ? "biz" : j])[1];
+  const gc = $("v3gl"), gl = gc.getContext("webgl", { antialias: true, alpha: true, premultipliedAlpha: true, stencil: true }); let GP = null; const meshes = {};
+  function program() {
+    const sh = (t, src) => { const x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); return x }, p = gl.createProgram();
+    gl.attachShader(p, sh(gl.VERTEX_SHADER, `attribute vec4 p,n,c;uniform mat4 M,V;uniform vec4 S;uniform float flat_;varying vec3 N,E;varying vec4 C;varying vec2 A;
+      void main(){vec3 q=p.xyz;vec3 m=n.xyz;if(S.w!=0.){float a=S.w,k=cos(a),l=sin(a);if(S.z>5.){q.xy=S.xy+mat2(k,l,-l,k)*(q.xy-S.xy);m.xy=mat2(k,l,-l,k)*m.xy;}else{q.xz=S.xy+mat2(k,l,-l,k)*(q.xz-S.xy);m.xz=mat2(k,l,-l,k)*m.xz;}}
+      vec4 w=M*vec4(q,1.);if(flat_>0.)w.z=0.;N=mat3(M[0].xyz,M[1].xyz,M[2].xyz)*m;E=w.xyz;C=c;A=vec2(p.w,n.w);gl_Position=V*w;}`));
+    gl.attachShader(p, sh(gl.FRAGMENT_SHADER, `precision highp float;varying vec3 N,E;varying vec4 C;varying vec2 A;uniform vec3 eye;uniform vec4 paint;const vec3 L=vec3(-.42,.36,.833);
+      void main(){if(paint.a>0.){gl_FragColor=vec4(paint.rgb*paint.a,paint.a);return;}
+      vec3 n=normalize(N),v=normalize(eye-E),h=normalize(L+v),b=pow(C.rgb,vec3(2.2));float ao=A.x*A.x*.75+A.x*.25,m=A.y,r=C.a,nl=max(dot(n,L),0.),nv=max(dot(n,v),.02),nh=max(dot(n,h),0.);
+      float a=r*r,a2=a*a,d=nh*nh*(a2-1.)+1.,k=a*.5+.03;vec3 f0=mix(vec3(.04),b,m),F=f0+(1.-f0)*pow(1.-max(dot(h,v),0.),5.);
+      vec3 sp=F*(a2/(3.1416*d*d))/(4.*(nl*(1.-k)+k)*(nv*(1.-k)+k))*nl;
+      vec3 rv=reflect(-v,n),sky=mix(vec3(.17,.18,.16),mix(vec3(.62,.74,.9),vec3(.25,.45,.8),clamp(rv.z,0.,1.)),smoothstep(-.12,.12,rv.z)),amb=mix(vec3(.2,.2,.18),vec3(.5,.6,.76),n.z*.5+.5);
+      vec3 Fa=f0+(max(vec3(1.-r),f0)-f0)*pow(1.-nv,5.);vec3 c=b*(1.-m)*(amb*ao+vec3(2.3,2.15,1.9)*nl*mix(.55,1.,ao)*.8)+sp*vec3(2.6,2.45,2.2)+sky*Fa*ao*(1.-r*.45);
+      c+=vec3(.5,.6,.75)*pow(1.-nv,4.)*.18;c*=.74;c=c*(1.+c*.12)/(1.+c*.42);gl_FragColor=vec4(pow(c,vec3(.4545)),1.);}`));
+    ["p", "n", "c"].forEach((n, i) => gl.bindAttribLocation(p, i, n)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return null;
+    const u = {}; for (const n of ["M", "V", "S", "flat_", "eye", "paint"]) u[n] = gl.getUniformLocation(p, n); return { p, u }
+  }
+  if (gl) { gc.addEventListener("webglcontextlost", e => { e.preventDefault(); GP = null; for (const k in meshes) delete meshes[k] }) }
+  function load(k) {
+    if (meshes[k]) return meshes[k]; const m = meshes[k] = { ok: false };
+    fetch(`models/${k}.bin`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer() }).then(b => {
+      const l = new DataView(b).getUint32(0, true); Object.assign(m, JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, l)))); const mk = (t, d) => { const x = gl.createBuffer(); gl.bindBuffer(t, x); gl.bufferData(t, d, gl.STATIC_DRAW); return x };
+      m.v = mk(gl.ARRAY_BUFFER, new Uint8Array(b, 4 + l, m.n * 16)); m.i = mk(gl.ELEMENT_ARRAY_BUFFER, new Uint8Array(b, 4 + l + m.n * 16)); m.ok = true
+    }).catch(() => setTimeout(() => { if (meshes[k] === m) delete meshes[k] }, 5000)); return m
+  }
+  let disc = null;
+  function model3d(S, ts, pos, ax) {   // S = połowa największego wymiaru w km, pos = środek, ax = osie modelu w świecie
+    gl.viewport(0, 0, gc.width, gc.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT); if (!GP) GP = program(); if (!GP) return false; const m = load(cur.model); if (!m.ok) return false;
+    // świat przesunięty do rzutu obiektu na ziemię i podzielony przez S, żeby starczyło precyzji
+    const o = [pos[0], pos[1], 0], e = K.c.map((v, i) => (v - o[i]) / S), n = C.d * .25 / S, f = C.d * 6 / S, sx = 2 * K.F / W, sy = 2 * K.F / H, z1 = (f + n) / (f - n), z2 = -2 * f * n / (f - n), row = (r, k) => [r[0] * k, r[1] * k, r[2] * k, -dot(r, ...e) * k], X = row(K.r, sx), Y = row(K.u, sy), Q = row(K.f, 1), V = []; for (let i = 0; i < 4; i++) V.push(X[i], Y[i], Q[i] * z1 + (i === 3 ? z2 : 0), Q[i]);
+    gl.useProgram(GP.p); const u = GP.u; gl.uniformMatrix4fv(u.V, false, V); gl.uniformMatrix4fv(u.M, false, [...ax[0], 0, ...ax[1], 0, ...ax[2], 0, 0, 0, pos[2] / S, 1]); gl.uniform3fv(u.eye, e);
+    gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthFunc(gl.LESS); gl.bindBuffer(gl.ARRAY_BUFFER, m.v); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.i); for (const i of [0, 1, 2]) gl.enableVertexAttribArray(i);
+    gl.vertexAttribPointer(0, 4, gl.SHORT, true, 16, 0); gl.vertexAttribPointer(1, 4, gl.BYTE, true, 16, 8); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 16, 12);
+    const parts = () => m.r.forEach(([a, c], i) => { const s = i && m.spin[i - 1], w = still || gone ? .5 : ts / (s && s[1] === "z" ? 70 : 34) + i; if (s) s[1] === "z" ? gl.uniform4f(u.S, s[0][0], s[0][1], 9, w) : gl.uniform4f(u.S, s[0][0], s[0][2], 0, w); else gl.uniform4f(u.S, 0, 0, 0, 0); gl.drawElements(gl.TRIANGLES, c, gl.UNSIGNED_SHORT, a * 2) });
+    gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.EQUAL, 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR); gl.disable(gl.DEPTH_TEST);   // cień: każdy piksel tylko raz
+    gl.uniform1f(u.flat_, 1); gl.uniform4f(u.paint, .02, .03, .05, .42); parts(); gl.disable(gl.STENCIL_TEST); gl.enable(gl.DEPTH_TEST); gl.uniform1f(u.flat_, 0); gl.uniform4f(u.paint, 0, 0, 0, 0); parts();
+    // smuga kręcącego się śmigła
+    if (m.spin.length && !still && !gone) {
+      if (!disc) { disc = gl.createBuffer(); const d = [0, 0]; for (let i = 0; i <= 40; i++) d.push(Math.cos(i / 40 * 6.2832), Math.sin(i / 40 * 6.2832)); disc.d = d } gl.depthMask(false); gl.uniform4f(u.S, 0, 0, 0, 0); gl.uniform4f(u.paint, .75, .78, .84, .2); gl.disableVertexAttribArray(1); gl.disableVertexAttribArray(2); gl.bindBuffer(gl.ARRAY_BUFFER, disc);
+      for (const [c, x, r] of m.spin) { const v = []; for (let i = 0; i < disc.d.length; i += 2) x === "z" ? v.push(c[0] + disc.d[i] * r, c[1] + disc.d[i + 1] * r, c[2]) : v.push(c[0] + disc.d[i] * r, c[1], c[2] + disc.d[i + 1] * r); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.DYNAMIC_DRAW); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLE_FAN, 0, v.length / 3) } gl.depthMask(true)
+    }
+    return true
+  }
+  const flat2 = {};   // bez WebGL: gotowy obraz modelu
+  function picture(S, x, y, z) { const k = ["uav", "recon", "missile", "ballistic", "kab", "mig31k"].includes(cur.model) ? cur.model + "-3d" : ["fight", "heli", "cargo", "awacs"].includes(cur.model) ? cur.model : "tank", i = flat2[k] || (flat2[k] = Object.assign(new Image(), { src: `icons/t/${k}.webp` })), q = pt(x, y, z), w = K.F * S * 2.2 / C.d; if (q && i.complete && i.naturalWidth) g.drawImage(i, q[0] - w / 2, q[1] - w / 2, w, w) }
 
   /* ---------- obiekt ---------- */
   function read() {
     if (id.startsWith("mil:")) {
       const a = (milState.ac || []).find(x => "mil:" + x.h === id); if (!a) return null; const k = milKind(a);
-      return { mil: a, pos: milPos(a, Date.now()), hdg: a.trk ?? 0, speed: a.gs ? a.gs * 1.852 : 0, c: k.c, model: k.j, n: a.cs || a.r || a.h.toUpperCase(), p: a.d || k.n, trail: ((milState.trails || {})[a.h] || []).map(q => [q[1], q[2]]), ic: JET(k.j) }
+      return { mil: a, pos: milPos(a, Date.now()), hdg: a.trk ?? 0, speed: a.gs ? a.gs * 1.852 : 0, c: k.c, model: milModel(a.t, k.j), n: a.cs || a.r || a.h.toUpperCase(), p: a.d || k.n, trail: ((milState.trails || {})[a.h] || []).map(q => [q[1], q[2]]), ic: JET(k.j).replace("<svg", `<svg style="transform:rotate(${Math.round(a.trk || 0)}deg)"`) }
     }
     const o = view.find(x => x.id === id); if (!o || o.areaOnly) return null; const m = TM(o.type);
-    return { o, pos: o.pos, hdg: o.hdg, speed: o.speed, c: m.c, model: o.type, n: m.n + (o.count > 1 ? " ×" + o.count : ""), p: place(o), ic: icon(o.type, o.hdg), trail: [...(o.trail || []).map(q => [q.lat, q.lon]), ...(mode === "live" ? (crumbs.get(o.id) || []).filter(c => c[0] > (o.trailT || 0)).map(c => [c[1], c[2]]) : [])] }
+    return { o, pos: o.pos, hdg: o.hdg, speed: o.speed, c: m.c, model: REAL[o.type] == null ? "unknown" : o.type, n: m.n + (o.count > 1 ? " ×" + o.count : ""), p: place(o), ic: icon(o.type, o.hdg), trail: [...(o.trail || []).map(q => [q.lat, q.lon]), ...(mode === "live" ? (crumbs.get(o.id) || []).filter(c => c[0] > (o.trailT || 0)).map(c => [c[1], c[2]]) : [])] }
   }
   const xy = p => [(p[1] - A[1]) * Math.cos(A[0] * R) * 111.32, (p[0] - A[0]) * 110.57];
 
@@ -124,16 +153,12 @@
     if (T.length > 1) { g.fillStyle = cur.c + "38"; for (let i = 1; i < T.length; i++) { const a = T[i - 1], b = T[i]; g.beginPath(); poly([[...a, 0], [...b, 0], [...b, h], [...a, h]], true); g.fill() } g.beginPath(); poly(T.map(q => [...q, h])); g.strokeStyle = "rgba(0,0,0,.4)"; g.lineWidth = 6; g.stroke(); g.strokeStyle = cur.c; g.lineWidth = 3.2; g.stroke() }
     // inne obiekty w okolicy
     for (const o of view) { if (o.id === id || o.areaOnly || !shown(o)) continue; const q = xy(o.pos), d = Math.hypot(q[0] - tx, q[1] - ty); if (d > D * 14 || d < D * .12) continue; const a = pt(...q, 0), b = pt(...q, h); if (!a || !b || b[1] < 70) continue; const m = TM(o.type); g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.strokeStyle = m.c; g.lineWidth = 2; g.stroke(); g.beginPath(); g.arc(b[0], b[1], 7, 0, 7); g.fillStyle = m.c; g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 2; g.stroke(); if (free([b[0], b[1] - 21], 100, 26)) pill(b[0], b[1] - 21, `${m.s}, ${Math.round(d)} km`, m.c, INK(m), "700 12px Onest,sans-serif") }
-    // cień i pion do ziemi
-    const S = D * (["ballistic", "missile"].includes(cur.model) ? .2 : .17), hd = (cur.hdg || 0) * R, sn = Math.sin(hd), cs = Math.cos(hd), bank = still || gone ? 0 : Math.sin(ts / 1100) * .07, bob = still || gone ? 0 : Math.sin(ts / 800) * h * .018, cb = Math.cos(bank), sb = Math.sin(bank);
-    const put = (p, z) => { const x = (p[0] * cb + p[2] * sb) * S, zz = (p[2] * cb - p[0] * sb) * S, y = p[1] * S; return [tx + x * cs + y * sn, ty - x * sn + y * cs, z == null ? h + bob + zz : z] };
-    const tri = mesh(cur.model); g.beginPath(); for (const t of tri) { const v = [0, 1, 2].map(i => pt(...put(t[i], 0))); if (v[0] && v[1] && v[2]) { if ((v[1][0] - v[0][0]) * (v[2][1] - v[0][1]) - (v[1][1] - v[0][1]) * (v[2][0] - v[0][0]) < 0) v.reverse(); g.moveTo(...v[0]); g.lineTo(...v[1]); g.lineTo(...v[2]); g.closePath() } } g.fillStyle = "rgba(0,0,0,.42)"; g.fill();
-    const lo = pt(tx, ty, 0), hi = pt(tx, ty, h - S * .06); if (lo && hi && C.pi < 70) { g.beginPath(); g.moveTo(...lo); g.lineTo(...hi); g.strokeStyle = "rgba(255,255,255,.7)"; g.lineWidth = 1.6; g.setLineDash([3, 5]); g.stroke(); g.setLineDash([]) }
-    // model: cieniowane trójkąty od najdalszego
-    const Lg = [-.35, .3, .89], F = tri.map(t => { const w = [put(t[0]), put(t[1]), put(t[2])], q = w.map(p => toCam(...p)), a = [0, 1, 2].map(i => w[1][i] - w[0][i]), b = [0, 1, 2].map(i => w[2][i] - w[0][i]), n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], l = Math.hypot(...n) || 1; let k = dot(n, ...Lg) / l; const see = dot(n, K.c[0] - w[0][0], K.c[1] - w[0][1], K.c[2] - w[0][2]); if (see < 0) k = -k; return { q, z: q[0][2] + q[1][2] + q[2][2], s: (.62 + .5 * k) * t[3] } }).filter(f => f.q.every(p => p[2] > NEAR())).sort((a, b) => b.z - a.z);
-    for (const f of F) { g.beginPath(); f.q.forEach((q, i) => { const p = scr(q); i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]) }); g.closePath(); g.fillStyle = g.strokeStyle = mixc(cur.c, Math.max(.3, Math.min(1.5, f.s + .12))); g.lineWidth = .7; g.fill(); g.stroke() }
-    if (["uav", "recon"].includes(cur.model) && !gone) { const n = 20, r = cur.model === "uav" ? .17 : .12, y = cur.model === "uav" ? -.49 : -.52; g.beginPath(); let ok = true; for (let i = 0; i < n; i++) { const a = i / n * 6.2832, p = pt(...put([Math.cos(a) * r, y, Math.sin(a) * r])); if (!p) { ok = false; break } i ? g.lineTo(...p) : g.moveTo(...p) } if (ok) { g.closePath(); g.fillStyle = "rgba(255,255,255,.22)"; g.fill(); const w = still ? .6 : ts / 38; g.beginPath(); for (const e of [0, 3.1416]) { const p = pt(...put([Math.cos(w + e) * r, y, Math.sin(w + e) * r])); p && (e ? g.lineTo(...p) : g.moveTo(...p)) } g.strokeStyle = "#1b1b22"; g.lineWidth = 2.5; g.stroke() } }
-    if (["missile", "ballistic", "mig31k", "jet", "fight"].includes(cur.model) && !gone) { const a = pt(...put([0, -.52, 0])), b = pt(...put([0, -.82 - (still ? 0 : Math.random() * .1), 0])); if (a && b) { const G2 = g.createLinearGradient(...a, ...b); G2.addColorStop(0, "#fff3c4"); G2.addColorStop(.3, "#ffae2e"); G2.addColorStop(1, "rgba(255,90,20,0)"); g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.strokeStyle = G2; g.lineWidth = Math.max(3, K.F * S * .07 / D); g.stroke() } }
+    // model: przy dużym zbliżeniu rośnie, żeby było widać szczegóły
+    const S = D * (cur.model === "unknown" ? .11 : ["ballistic", "missile"].includes(cur.model) ? .235 : .2) * Math.max(.7, Math.min(1.7, (9 / D) ** .42)), hd = (cur.hdg || 0) * R, sn = Math.sin(hd), cs = Math.cos(hd), mv = !still && !gone, bank = mv ? Math.sin(ts / 1100) * .07 : 0, bob = mv ? Math.sin(ts / 800) * h * .018 : 0, cb = Math.cos(bank), sb = Math.sin(bank), z = Math.max(h, S * .6) + bob;
+    const ax = [[cs * cb, -sn * cb, -sb], [sn, cs, 0], [cs * sb, -sn * sb, cb]], put = p => [0, 1, 2].map(i => [tx, ty, z][i] + S * (ax[0][i] * p[0] + ax[1][i] * p[1] + ax[2][i] * p[2]));
+    const lo = pt(tx, ty, 0), hi = pt(tx, ty, z); if (lo && hi && C.pi < 70) { g.beginPath(); g.moveTo(...lo); g.lineTo(...hi); g.strokeStyle = "rgba(255,255,255,.7)"; g.lineWidth = 1.6; g.setLineDash([3, 5]); g.stroke(); g.setLineDash([]) }
+    if (cur.model === "ballistic" && !gone) { const a = pt(...put([0, -.96, 0])), b = pt(...put([0, -1.7 - (still ? 0 : Math.random() * .12), 0])); if (a && b) { const G2 = g.createLinearGradient(...a, ...b); G2.addColorStop(0, "#fff3c4"); G2.addColorStop(.3, "#ffae2e"); G2.addColorStop(1, "rgba(255,90,20,0)"); g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.strokeStyle = G2; g.lineWidth = Math.max(3, K.F * S * .17 / D); g.stroke() } }
+    if (!gl || !model3d(S, ts, [tx, ty, z], ax)) { if (!gl) picture(S, tx, ty, z) }
   }
   function haze() {   // niebo i mgła na horyzoncie
     const y = K.cy - K.F * Math.tan(C.pi * R), dk = isDark(), sky = dk ? "#1a2036" : "#a9c9ee", low = dk ? "#3a4566" : "#dbe8f6", a = Math.max(-60, y);
@@ -149,7 +174,7 @@
     setHTML($("v3k"), L.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join(""));
     const ph = a && a.ph && a.ph.src; $("v3ph").hidden = !ph; if (ph) { $("v3ph").href = a.ph.link || "https://www.planespotters.net/"; setHTML($("v3ph"), `<img src="${esc(a.ph.src)}" alt="" referrerpolicy="no-referrer"><span>Zdjęcie: ${esc(a.ph.by || "")}, Planespotters.net</span>`) }
     $("v3d").hidden = !o; $("v3next").hidden = ring().length < 2; $("v3m").textContent = sat3 ? "Mapa" : "Satelita";
-    $("v3a").textContent = (a ? "" : "Wysokość nieznana, model poglądowy. ") + (sat3 ? "Zdjęcia: Esri, Maxar" : "© OpenStreetMap, CARTO");
+    $("v3a").textContent = (REAL[cur.model] ? `Model poglądowy, powiększony: ${REAL[cur.model]}. ` : "") + (a ? "" : "Wysokość nieznana. ") + (sat3 ? "Zdjęcia: Esri, Maxar" : "© OpenStreetMap, CARTO");
     scene.classList.toggle("light", !sat3 && !isDark()); scene.classList.toggle("dark", !sat3 && isDark())
   }
   let mk2, tr2, fw2, tl2, zn2, follow = true, zk2 = "";
@@ -167,7 +192,7 @@
   }
 
   /* ---------- pętla ---------- */
-  function size() { const r = scene.getBoundingClientRect(); W = scene.clientWidth || r.width; H = scene.clientHeight || r.height; dp = Math.min(2, devicePixelRatio || 1); cv3.width = W * dp; cv3.height = H * dp; if (M2) M2.invalidateSize() }
+  function size() { const r = scene.getBoundingClientRect(); W = scene.clientWidth || r.width; H = scene.clientHeight || r.height; dp = Math.min(2, devicePixelRatio || 1); cv3.width = W * dp; cv3.height = H * dp; gc.width = cv3.width; gc.height = cv3.height; if (M2) M2.invalidateSize() }
   new ResizeObserver(() => { if (id) size() }).observe(scene);
   let tileT = 0;
   function frame(ts) {

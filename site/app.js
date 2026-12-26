@@ -31,16 +31,9 @@ const DIRS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW"
 const dirName = h => DIRS[Math.round(((h % 360) + 360) % 360 / 22.5) % 16];
 
 /* ---------- typy i sylwetki (dziób w górę, obracane wg kursu) ---------- */
-// widok z góry 64x64: jasna lewa strona, ciemniejsza prawa, detale na czarno
-const SVG = {
-uav:`<path fill="currentColor" d="M32 5c2.4 0 3.8 3 4.2 7l.9 9L59 46.5c1 1.2.4 3-1.2 3H41l-3 5h-6z"/><path class="il" d="M32 5c-2.4 0-3.8 3-4.2 7l-.9 9L5 46.500c-1 1.2-.4 3 1.2 3H23l3 5h6z"/><path fill="#000" opacity=".5" d="M30 14h4l1.5 30h-7z"/><path fill="currentColor" d="M4 43h3.200v13H4zM56.8 43H60v13h-3.200z"/><circle fill="#000" opacity=".5" cx="32" cy="11" r="1.6"/><ellipse class="prop" fill="currentColor" opacity=".5" cx="32" cy="57.5" rx="9" ry="1.5"/>`,
-recon:`<path class="il" d="M3 22.5 32 20v8L3 27.500z"/><path fill="currentColor" d="M61 22.5 32 20v8l29-.5z"/><path class="il" d="M32 7c-2.6 0-4 3-4 7l1.5 32L22 50v4l10-1.500z"/><path fill="currentColor" d="M32 7c2.6 0 4 3 4 7l-1.5 32L42 50v4l-10-1.500z"/><path fill="#000" opacity=".5" d="M29.5 14h5l-.6 7h-3.800z"/><circle fill="#000" opacity=".5" cx="32" cy="34" r="2.2"/><ellipse class="prop" fill="currentColor" opacity=".5" cx="32" cy="5.5" rx="9" ry="1.4"/>`,
-missile:`<path class="il" d="M28 27 9 38v4l19-7zM28.5 48 21 54v3.500l8-3z"/><path fill="currentColor" d="M36 27l19 11v4l-19-7zM35.5 48l7.5 6v3.500l-8-3z"/><path class="il" d="M32 3c-2.8 2.5-4 7-4 12v39h4z"/><path fill="currentColor" d="M32 3c2.8 2.5 4 7 4 12v39h-4z"/><path fill="#000" opacity=".5" d="M28 17h8v2.500h-8zM30.5 44h3v7h-3z"/><path class="flame" fill="#ffd166" d="M29 55h6l-3 8z"/>`,
-ballistic:`<path class="il" d="M27 42 18 53v4l9-3z"/><path fill="currentColor" d="M37 42l9 11v4l-9-3z"/><path class="il" d="M32 2c-4 6-6 13-6 21v32h6z"/><path fill="currentColor" d="M32 2c4 6 6 13 6 21v32h-6z"/><path fill="#000" opacity=".5" d="M26.2 21h11.600l.2 2.800H26zM26 43h12v2.500H26z"/><path class="flame" fill="#ffd166" d="M27.5 56h9L32 64z"/>`,
-kab:`<path class="il" d="M27 25 6 33v5l21-5zM27 47l-7 6v4l8-3z"/><path fill="currentColor" d="M37 25l21 8v5l-21-5zM37 47l7 6v4l-8-3z"/><path class="il" d="M32 5c-4 2-6 8-6 15v24l2.5 12H32z"/><path fill="currentColor" d="M32 5c4 2 6 8 6 15v24l-2.5 12H32z"/><path fill="#000" opacity=".5" d="M26 22h12v3H26zM30 28h4v13h-4z"/>`,
-mig31k:`<path class="il" d="M28 24 6 43v5l20-5v7l-9 6v4l13-3 2-2V20z"/><path fill="currentColor" d="M36 24l22 19v5l-20-5v7l9 6v4l-13-3-2-2V20z"/><path class="il" d="M32 2c-2.5 4-4 10-4.5 17L25 26v28h7z"/><path fill="currentColor" d="M32 2c2.5 4 4 10 4.5 17L39 26v28h-7z"/><path fill="#000" opacity=".5" d="M30.3 12h3.400l.8 8h-5zM26 46h4.500v9H26zM33.5 46H38v9h-4.500z"/>`,
-unknown:`<path class="il" d="M32 6 10 32l22 26z"/><path fill="currentColor" d="M32 6l22 26-22 26z"/><path fill="#000" opacity=".5" d="M30 44h4v4h-4zM32 17c5 0 8.5 3 8.5 7.2 0 5-6.5 6-6.5 11.800h-4c0-7 6-8 6-11.6 0-2-1.5-3.4-4-3.4-2.6 0-4 1.5-4.2 4h-4.200C23.8 20 27 17 32 17z"/>`
-};
+// widoki z góry wyrenderowane z tych samych modeli co widok 3D (icons/t)
+const pic = n => `<image href="icons/t/${n}.webp" width="64" height="64"/>`, SVG = Object.fromEntries(["uav", "recon", "missile", "ballistic", "kab", "mig31k"].map(k => [k, pic(k)]));
+SVG.unknown = '<path fill="#fff" stroke="#1b1147" stroke-width="3" stroke-linejoin="round" d="M32 6 54 32 32 58 10 32z"/><path fill="none" stroke="#1b1147" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M25.500 25.500a6.500 6.500 0 1 1 9.600 5.700c-2 1.100-3.100 2.300-3.100 4.800"/><circle fill="#1b1147" cx="32" cy="44" r="3"/>';
 const svgOf = t => `<svg viewBox="0 0 64 64">${SVG[t] || SVG.unknown}</svg>`;
 const TYPES = {
   uav: { n: "Dron uderzeniowy", s: "Shahed", c: "#f0323f" }, recon: { n: "Dron rozpoznawczy", s: "Zwiad", c: "#ff9ccb", i: 1 },
@@ -55,9 +48,9 @@ const PAL = { land: "#2a1d66", ua: "#3a2a86", line: "#43358c", lineX: "#8171d8",
 const PAL_L = { land: "#f2effc", ua: "#dfd8f8", line: "#c3b9e8", lineX: "#8f80d2", obl: "#c0b4ea", pl: "#b3a4ff", plLine: "#4a2be0", acc: "#5637f2", rad: "106,77,255", sub: "#4b3f85", flow: "#1b1147", under: "rgba(255,255,255,.8)", woj: "#8a75f0", riv: "#7f93ea", lak: "#93a5f0", ring: ["#00a578", "#e88a00", "#e0304c"], meta: "#ccc4ee" };
 // na zdjęciach satelitarnych kreski i napisy są jasne w obu motywach
 const pal = () => isDark() || mapStyle === "sat" ? PAL : PAL_L, P = pal;
-const icon = (t, rot) => `<svg viewBox="0 0 64 64"${rot != null ? ` style="transform:rotate(${Math.round(rot)}deg)"` : ""}>${SVG[t] || SVG.unknown}</svg>`;
+const icon = (t, rot) => `<svg viewBox="0 0 64 64"${rot != null && SVG[t] && t !== "unknown" ? ` style="transform:rotate(${Math.round(rot)}deg)"` : ""}>${SVG[t] || SVG.unknown}</svg>`;
 $("legend-rows").innerHTML = '<div><span class="act ok">✓</span>Aktywny, potwierdzony</div><div><span class="act un">?</span>Aktywny, niepewny</div><div><i class="zk l2"></i>Strefa zagrożona w Polsce</div><div><i class="zk l1"></i>Obiekt leci w stronę strefy</div>' + Object.entries(TYPES).map(([k, m]) => `<div><span class="bdg" style="${CS(m)}">${icon(k)}</span>${m.n}</div>`).join("");
-setTimeout(() => { $("legend-rows").innerHTML += ["missile", "drone", "explosion", "debris"].map(k => `<div><span style="color:${INC[k].c}">${incIcon(k)}</span>W Polsce: ${INC[k].n.toLowerCase()}</div>`).join("") + `<div><span style="color:#4f9dff">${JET("tank")}</span>Samolot wojskowy (ADS-B)</div>` }, 0);
+setTimeout(() => { $("legend-rows").innerHTML += ["missile", "drone", "explosion", "debris"].map(k => `<div><span style="color:${INC[k].c}">${incIcon(k)}</span>W Polsce: ${INC[k].n.toLowerCase()}</div>`).join("") + `<div><span class="bdg" style="--c:#4f9dff">${JET("tank")}</span>Samolot wojskowy (ADS-B)</div>` }, 0);
 
 /* ---------- mapa ---------- */
 let zooming = false, zanim = false;
@@ -791,7 +784,7 @@ function renderDetail() {
   const m = TM(o.type), conf = { low: 33, medium: 66, high: 100 }[o.confidenceLevel || o.displayConfidence] ?? null;
   const E = o.eta || {}, etaBox = (E.pl || E.me) ? `<div class="etabox">${E.pl ? `<div><span>Do granicy RP</span><b data-eta="${E.pl}">${fmtEta(E.pl)}</b></div>` : ""}${E.me ? `<div class="me"><span>Do Twojej lokalizacji</span><b data-eta="${E.me}">${fmtEta(E.me)}</b></div>` : ""}<p>Szacunek z aktualnego kursu i prędkości (${Math.round(o.speed)} km/h). Obiekty zmieniają kurs, traktuj to orientacyjnie.</p></div>` : "";
   const el = $("detail"); el.style.setProperty("--c", m.c); el.style.setProperty("--ic", INK(m));
-  if (!setHTML(el, `<div class="dhead"><div class="big">${icon(o.type, o.hdg)}</div><div><h3>${m.n}${o.count > 1 ? " ×" + o.count : ""}</h3><p>${esc(place(o)) || "—"}</p></div><button class="x" id="d-close" aria-label="Zamknij szczegóły">×</button></div>
+  if (!setHTML(el, `<div class="dhead"><div class="big${SVG[o.type] && o.type !== "unknown" ? " r3" : ""}">${SVG[o.type] && o.type !== "unknown" ? `<img src="icons/t/${o.type}-3d.webp" alt="" width="84" height="84">` : icon(o.type, o.hdg)}</div><div><h3>${m.n}${o.count > 1 ? " ×" + o.count : ""}</h3><p>${esc(place(o)) || "—"}</p></div><button class="x" id="d-close" aria-label="Zamknij szczegóły">×</button></div>
     ${o.inPL ? `<div class="chips"><span class="chip">Nad Polską, okolice m. ${esc(nearestPLCity(o.pos))}</span></div>` : o.toPL ? `<div class="chips"><span class="chip">Kurs w stronę Polski</span></div>` : ""}${etaBox}
     <div class="row" style="flex-wrap:nowrap;gap:12px">${compass(o.hdg, m.c)}<div class="kv" style="flex:1">
       <div><span>Do granicy</span><b>${o.areaOnly ? "—" : o.inPL ? "0 km" : Math.round(o.dist) + " km"}</b></div>
@@ -1520,13 +1513,7 @@ map.on("moveend zoomend resize", drawHeat);
 $("heat-on").checked = heatOn; $("heat-on").onchange = e => { heatOn = e.target.checked; store.set("heatOn", heatOn); if (heatOn && !stats) loadStats(); drawHeat() };
 
 /* ---------- samoloty wojskowe (ADS-B) ---------- */
-const JETS = {
-  tank: '<path class="il" d="M32 2c-2 0-3.3 4-3.3 9v12L4 41v5l24.7-8v13L20 57.500V61l12-3z"/><path fill="currentColor" transform="matrix(-1 0 0 1 64 0)" d="M32 2c-2 0-3.3 4-3.3 9v12L4 41v5l24.7-8v13L20 57.500V61l12-3z"/><path fill="#000" opacity=".5" d="M13 29h3.500v8H13zM21 23.500h3.500v8H21zM47.5 29H51v8h-3.500zM39.5 23.500H43v8h-3.500zM30 5.500h4v2.500h-4z"/>',
-  isr: '<path class="il" d="M32 2c-2 0-3.3 4-3.3 9v12L4 41v5l24.7-8v13L20 57.500V61l12-3z"/><path fill="currentColor" transform="matrix(-1 0 0 1 64 0)" d="M32 2c-2 0-3.3 4-3.3 9v12L4 41v5l24.7-8v13L20 57.500V61l12-3z"/><circle cx="32" cy="39" r="9" fill="currentColor" stroke="#000" stroke-opacity=".55" stroke-width="2"/><path fill="#000" opacity=".5" d="M23.5 37.500h17v3h-17zM30 5.500h4v2.500h-4z"/>',
-  cargo: '<path class="il" d="M32 3c-3 0-4.5 3.5-4.5 8v9L3 22.500v6l24.5 2.500L29.5 50 19 54v4.500l13-1.500z"/><path fill="currentColor" transform="matrix(-1 0 0 1 64 0)" d="M32 3c-3 0-4.5 3.5-4.5 8v9L3 22.500v6l24.5 2.500L29.5 50 19 54v4.500l13-1.500z"/><path fill="#000" opacity=".5" d="M10 18.500h3v9h-3zM19 17.500h3v9h-3zM51 18.500h3v9h-3zM42 17.500h3v9h-3zM29.5 7h5v2.500h-5z"/>',
-  fight: '<path class="il" d="M32 1c-2 3-3.2 8-3.6 14L19 21v3l8.5-1.500L9 44v5l17-4 1 6-7 6v4l12-3z"/><path fill="currentColor" transform="matrix(-1 0 0 1 64 0)" d="M32 1c-2 3-3.2 8-3.6 14L19 21v3l8.5-1.500L9 44v5l17-4 1 6-7 6v4l12-3z"/><path fill="#000" opacity=".5" d="M30.5 11h3l1 9h-5zM28 47h3v8h-3zM33 47h3v8h-3z"/>',
-  heli: '<path class="il" d="M32 8c-5 0-8 5-8 12s3 13 6 15l.5 19H24v4h8z"/><path fill="currentColor" transform="matrix(-1 0 0 1 64 0)" d="M32 8c-5 0-8 5-8 12s3 13 6 15l.5 19H24v4h8z"/><path fill="#000" opacity=".5" d="M28 11h8l1.5 7h-11z"/><g class="rotor"><path fill="currentColor" d="M31 0h2v44h-2zM10 21h44v2H10z"/></g>'
-};
+const JETS = { tank: pic("tank"), isr: pic("awacs"), cargo: pic("cargo"), fight: pic("fight"), heli: pic("heli") + '<g class="rotor"><path fill="#1b1147" d="M31 0h2v44h-2zM10 21h44v2H10z"/></g>' };
 const JET = k => `<svg viewBox="0 0 64 64">${JETS[k] || JETS.cargo}</svg>`;
 const MIL_KIND = [[/^(K35R|KC35|KC46|K46|A332|MRTT|A3ST|KC10|DC10|KC30)/, "tankowiec", "#4f9dff", "tank"], [/^(E3TF|E3CF|E6|E7|E737|RC35|R135|E8|GLF5|P8|P3|RQ4|Q4|MQ9|CL60|RQ1|B350|PC12|SIRA)/, "rozpoznanie", "#b77bff", "isr"],
   [/^(C17|C5M|C130|C30J|A400|C295|C27J|CN35|AN|IL76|A124|B762)/, "transport", "#2ec4b6", "cargo"], [/^(F|EUFI|TYPH|RFAL|GRIP|JAS|HAWK|M346|L39|T38)/, "myśliwiec / szkolny", "#ff8a3d", "fight"], [/^(H60|UH|CH47|NH90|EC|AS|H64|AH|MI)/, "śmigłowiec", "#ffd166", "heli"]];
