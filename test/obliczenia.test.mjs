@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { parseDetail, parseList, fetchRcb } from "../worker/src/rcb.js";
 import { pushThreat } from "../worker/src/index.js";
-const { etaText, agoText, freshness, placeAnswer, edgeKm, rcbPlace, milDown } = globalThis.SNL, MIN = 60000;
+const { etaText, agoText, freshness, placeAnswer, borderRisk, edgeKm, rcbPlace, milDown } = globalThis.SNL, MIN = 60000;
 
 test("dolot jest przedziałem, a nie dokładną godziną", () => {
   assert.equal(etaText(20 * MIN), "ok. 15–25 min");
@@ -20,7 +20,7 @@ test("dolot jest przedziałem, a nie dokładną godziną", () => {
 
 test("stare dane są oznaczone", () => {
   const now = 1e12, ok = { now, boot: now - 1e6, airAt: now - MIN, rcbAt: now - 2 * MIN };
-  assert.equal(freshness(ok).warn, ""); assert.equal(freshness(ok).text, "Drony: 1 min temu · RCB: 2 min temu");
+  assert.equal(freshness(ok).warn, ""); assert.equal(freshness(ok).text, "Drony: 1 min temu · strona RCB: 2 min temu");
   const r = freshness({ ...ok, rcbAt: now - 25 * MIN, rcbErr: true }); assert.ok(r.rcbOld && !r.airOld); assert.match(r.warn, /25 min temu, gov\.pl nie odpowiada/);
   assert.ok(freshness({ ...ok, airAt: now - 4 * MIN }).airOld); assert.ok(!freshness({ now, boot: now - 5000, airAt: 0, rcbAt: 0 }).warn);
   assert.match(freshness({ now, boot: now - 60000, airAt: 0, rcbAt: 0 }).warn, /Nie mogę pobrać.*Nie mogę sprawdzić/); assert.equal(agoText(30000), "przed chwilą")
@@ -28,7 +28,7 @@ test("stare dane są oznaczone", () => {
 
 test("odpowiedź dla miejsca", () => {
   const a = o => placeAnswer({ n: "Rzeszów", ...o });
-  assert.deepEqual([a({}).l, a({}).t], [0, "Rzeszów: brak zagrożeń w danych"]);
+  assert.deepEqual([a({}).l, a({}).t], [0, "Rzeszów: nic nie widać w danych"]);
   assert.deepEqual([a({ rcb: "in" }).l, a({ rcb: "in" }).t], [2, "Rzeszów: alert RCB"]); assert.equal(a({ rcb: "in", stale: true }).l, 2);
   assert.equal(a({ rcb: "part" }).l, 1); assert.equal(a({ near: { n: "Dron", d: 12 } }).t, "Rzeszów: dron 12 km stąd");
   assert.equal(a({ inc: { n: "Dron", ms: 40 * MIN } }).l, 1); assert.equal(a({ inc: { n: "Dron", ms: 10 * MIN } }).l, 2);
@@ -40,6 +40,15 @@ test("alert RCB tuż za granicą powiatu nie jest pomijany", () => {
   assert.ok(Math.abs(edgeKm([49.9, 21.5], sq) - 11) < .2); assert.ok(edgeKm([50.5, 21], sq) < .01);
   assert.deepEqual([1, 11, 60].map(d => rcbPlace(d, true)), ["in", "next", "part"]); assert.equal(rcbPlace(60, false), null); assert.equal(rcbPlace(11, false), "next");
   assert.equal(placeAnswer({ n: "Dom", rcb: "next", rcbKm: 11 }).t, "Dom: alert RCB tuż obok")
+});
+
+test("dron przy granicy ostrzega też w głębi kraju, bez czekania na stronę RCB", () => {
+  // 27.12.2026, 16:36: syreny w Rzeszowie, dwa drony przy granicy, na gov.pl brak alertu
+  const x = { n: "Dron uderzeniowy", d: 125, dist: 12, toPL: false, ago: 0 }, a = l => placeAnswer({ n: "Rzeszów", border: borderRisk(l) });
+  assert.deepEqual([a([x]).l, a([x]).t], [2, "Rzeszów: dron uderzeniowy 12 km od granicy"]);
+  assert.equal(a([{ ...x, ago: 10 * MIN }]).l, 2); assert.equal(a([{ ...x, ago: 30 * MIN }]).l, 1); assert.equal(a([{ ...x, ago: 50 * MIN }]).l, 0);
+  assert.equal(a([{ ...x, d: 500 }]).l, 0); assert.equal(a([{ ...x, dist: 80, toPL: true }]).l, 1); assert.equal(a([{ ...x, dist: 80 }]).l, 0);
+  assert.equal(placeAnswer({ n: "X", border: borderRisk([x]), stale: true }).l, 2)
 });
 
 test("samoloty wojskowe znikają tylko przy awarii źródła", () => {

@@ -937,7 +937,7 @@ setInterval(() => { $("clock").textContent = new Date().toLocaleTimeString("pl-P
 function dangerOf(o) {
   if (o.areaOnly || o.advisory || isDead(o)) return 0; if (o.inPL) return 2;
   const min = o.speed > 50 ? o.dist / o.speed * 60 : 999;
-  return o.toPL && (o.dist < thr || min <= 45 && o.dist < thr * 2.5) || o.hdg == null && o.dist < thr / 2 ? 1 : 0
+  return o.dist <= 40 || o.toPL && (o.dist < thr || min <= 45 && o.dist < thr * 2.5) || o.hdg == null && o.dist < thr / 2 ? 1 : 0
 }
 const flightIds = o => o.chain ? o.chain.ids : [o.id];
 function warnAbout(list) {   // wiele obiektów = jeden komunikat; ten sam lot odzywa się ponownie tylko wtedy, gdy zagrożenie wzrośnie
@@ -1011,14 +1011,16 @@ function answerFor(p, act, stale) {
   // odległość od najbliższego obszaru z alertem, także w sąsiednim województwie
   const rd = Math.min(1e9, ...zoneList.filter(x => x.rcb).flatMap(x => x.g || [WOJ_G[x.i]]).map(g => inArea(t, g) ? 0 : SNL.edgeKm(t, g))), rcb = rd < 1e9 ? SNL.rcbPlace(rd, !!(z && z.rcb)) : null;
   const near = act.map(o => ({ n: TM(o.type).n, d: km(t, o.pos) })).sort((a, b) => a.d - b.d)[0], inc = act.map(o => ({ n: TM(o.type).n, t: etaTo(o, t) })).filter(x => x.t).sort((a, b) => a.t - b.t)[0];
-  return SNL.placeAnswer({ n: p.n, rcb, rcbKm: rd, near, inc: inc && { n: inc.n, ms: inc.t - Date.now() }, zone: z && !z.rcb ? z.why : null, stale })
+  const seen = mode === "live" ? (rcbState.near || []).filter(x => !act.some(o => o.id === x.id)).map(x => ({ n: TM(x.type).n, d: km(t, [x.lat, x.lon]), dist: x.dist, ago: Math.max(1, Date.now() - x.t) })) : [];
+  const border = SNL.borderRisk([...act.filter(o => o.dist != null).map(o => ({ n: TM(o.type).n, d: km(t, o.pos), dist: o.dist, toPL: !!o.toPL || o.hdg == null, ago: 0 })), ...seen]);
+  return SNL.placeAnswer({ n: p.n, border, rcb, rcbKm: rd, near, inc: inc && { n: inc.n, ms: inc.t - Date.now() }, zone: z && !z.rcb ? z.why : null, stale })
 }
 function evalLevel() {
   showFresh();
   const act = view.filter(o => !o.areaOnly && !o.advisory && !isDead(o));
   zoneList = computeZones(act); drawZones();
   const inside = act.find(o => o.inPL), thrt = act.filter(o => dangerOf(o) === 1).sort((a, b) => a.dist - b.dist), close = thrt[0], rz = zoneList.find(z => z.rcb);
-  const l = inside || zoneList.some(z => z.l === 2) ? 2 : close ? 1 : 0;
+  const l = inside || zoneList.some(z => z.l === 2) || close && close.dist <= 40 ? 2 : close ? 1 : 0;
   document.body.dataset.l = l;
   const nr = act.find(o => o.dist != null), ready = live.haveData || mode === "hist";
   const old = fresh.airOld || fresh.rcbOld, nat = !ready && !rz ? null
@@ -1026,11 +1028,11 @@ function evalLevel() {
     : rz ? { l: 2, t: `Alert RCB: ${zoneList.filter(z => z.rcb).map(z => z.n).join(", ")}`, s: "Zagrożenie atakiem z powietrza. Znajdź bezpieczne miejsce." }
     : close ? { l, t: `${TM(close.type).n} ${Math.round(close.dist)} km od granicy`, s: `Zagrożone: ${zoneList.map(z => z.n).slice(0, 3).join(", ") || place(close)}.` }
     : old ? { l: 1, t: "Nie wiem, brak świeżych danych", s: "Sprawdź komunikaty RCB i lokalnych służb." }
-    : { l: 0, t: "Brak zagrożeń w danych", s: nr ? `Najbliżej Polski: ${TM(nr.type).n.toLowerCase()}, ${Math.round(nr.dist)} km.` : "Brak obiektów w powietrzu." };
+    : { l: 0, t: "Nic nie widać w danych", s: `${nr ? `Najbliżej Polski: ${SNL.low(TM(nr.type).n)}, ${Math.round(nr.dist)} km. ` : ""}Syrena jest ważniejsza niż aplikacja.` };
   if (nat) {
     // odpowiedź dla miejsca użytkownika; przy kilku miejscach liczy się najbardziej zagrożone
     const mine = [...(me ? [{ n: "Tu, gdzie jesteś", lat: me.lat, lon: me.lon }] : []), ...places].map(p => answerFor(p, act, old)).sort((a, b) => b.l - a.l)[0], r = mine || nat;
-    const s = !mine ? (nat.l || !mobile() ? nat.s : "Stuknij i podaj swoją miejscowość.") : mine.s || (nat.l ? `W Polsce: ${SNL.low(nat.t)}.` : nat.s);
+    const s = !mine ? (nat.l || !mobile() ? nat.s : "Syrena jest ważniejsza niż aplikacja. Stuknij i podaj swoją miejscowość.") : mine.s || (nat.l ? `W Polsce: ${SNL.low(nat.t)}.` : nat.s);
     if ($("level-t").textContent !== r.t) $("level-t").textContent = r.t; if ($("level-s").textContent !== s) $("level-s").textContent = s; $("level").dataset.l = $("top").dataset.l = r.l
   }
   tabBadges(); if (mode !== "live" || !live.haveData) return;
@@ -1095,7 +1097,7 @@ function renderRcb() {
   const items = rcbState.items || [];
   if (!WORKER) { $("rcb").innerHTML = '<span class="empty">Alerty RCB są dostępne, gdy działa serwer aplikacji.</span>'; return }
   if (!items.length) { $("rcb").innerHTML = '<span class="empty">Brak alertów RCB z ostatnich dni.</span>'; $("rcb-n").textContent = "—"; return }
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Warsaw" });
   const it = items[0], ups = it.updates || [], cur = ups.find(u => u.time) || ups[0] || {};
   const lv = it.date === today ? (cur.level ?? 1) : 0;
   rcbActive = rcbCurrent(Date.now()).length > 0;
@@ -1118,7 +1120,7 @@ function showFresh() {
   const now = Date.now(); if (mode !== "live") { fresh = { airOld: false, rcbOld: false, warn: "", text: "" } }
   else { fresh = SNL.freshness({ now, boot: BOOT, airAt: live.at || 0, rcbAt: rcbState.t || 0, rcbErr: !!(rcbState.err && rcbState.err.t > (rcbState.t || 0)) }); if (!WORKER) fresh.rcbOld = false }
   const el = $("fresh"), t = fresh.warn || fresh.text; if (el.textContent !== t) el.textContent = t; el.classList.toggle("bad", !!fresh.warn);
-  const a = $("rcb-age"), r = rcbState.t ? `Sprawdzono ${SNL.agoText(now - rcbState.t)}.` : ""; a.textContent = fresh.rcbOld && fresh.warn ? (r ? r + (rcbState.err && rcbState.err.t > rcbState.t ? " Strona gov.pl nie odpowiada, więc" : "") + (rcbState.err && rcbState.err.t > rcbState.t ? " alerty mogą być nieaktualne." : " Alerty mogą być nieaktualne.") : "Nie mogę sprawdzić alertów RCB.") : r; a.classList.toggle("bad", fresh.rcbOld)
+  const a = $("rcb-age"), r = rcbState.t ? `Sprawdzono ${SNL.agoText(now - rcbState.t)}. RCB dopisuje alerty na stronie z opóźnieniem, czasem kilku godzin. Pierwszy jest SMS i syrena.` : ""; a.textContent = fresh.rcbOld && fresh.warn ? (r ? r + (rcbState.err && rcbState.err.t > rcbState.t ? " Strona gov.pl nie odpowiada, więc" : "") + (rcbState.err && rcbState.err.t > rcbState.t ? " alerty mogą być nieaktualne." : " Alerty mogą być nieaktualne.") : "Nie mogę sprawdzić alertów RCB.") : r; a.classList.toggle("bad", fresh.rcbOld)
 }
 setInterval(async () => {
   if (document.hidden) return;

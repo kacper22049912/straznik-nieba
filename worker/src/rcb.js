@@ -59,12 +59,15 @@ export function parseDetail(html) {
   return (timed.length ? timed.sort((a, b) => b.time.localeCompare(a.time)) : out).slice(0, 12);
 }
 
+// data w Polsce: w UTC alert wydany tuż po północy miałby „jutrzejszą” datę
+export const plDay = t => new Date(t).toLocaleDateString("sv-SE", { timeZone: "Europe/Warsaw" });
+
 export async function fetchRcb(prev) {
   const r = await fetch(BASE + "/web/rcb", { headers: { "User-Agent": UA, Accept: "text/html" } });
   if (!r.ok) throw new Error("gov.pl HTTP " + r.status);
   const list = parseList(await r.text()).slice(0, 6);
   const old = new Map((prev && prev.items || []).map(i => [i.id, i]));
-  const today = new Date().toISOString().slice(0, 10), yesterday = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+  const today = plDay(Date.now()), yesterday = plDay(Date.now() - 864e5);
   let fetched = 0, bad = ""; const items = [];
   for (const it of list) {
     const o = old.get(it.id);

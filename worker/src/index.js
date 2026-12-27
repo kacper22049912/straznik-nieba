@@ -4,7 +4,7 @@
 // Push jest wysyłany bez treści (bez szyfrowania payloadu); service worker na telefonie
 // po otrzymaniu sygnału pobiera treść z /api/inbox i pokazuje powiadomienie.
 import { PL } from "./pl.js";
-import { fetchRcb } from "./rcb.js";
+import { fetchRcb, plDay } from "./rcb.js";
 import { fetchNews } from "./news.js";
 import { translateMessages } from "./translate.js";
 import { aggregateRows, addIncidents, readStats } from "./stats.js";
@@ -98,7 +98,7 @@ async function neptun(env, path) {
 /* ---------- co jest warte powiadomienia ---------- */
 // 4: nad Polską, 3: poniżej 50 km z kursem na Polskę, 2: bliżej niż próg i leci do nas (albo kurs nieznany i bardzo blisko), 1: dalej, ale kurs na Polskę
 export function pushThreat(facts, prefs) {
-  const rank = f => f.inPL ? (prefs.inPL ? 4 : 0) : f.toPL && f.dist < Math.min(50, prefs.thr) && prefs.near ? 3 : f.dist < prefs.thr && prefs.near && (f.toPL || f.hdg == null && f.dist < prefs.thr / 2) ? 2
+  const rank = f => f.inPL ? (prefs.inPL ? 4 : 0) : (f.dist <= 40 || f.toPL && f.dist < Math.min(50, prefs.thr)) && prefs.near ? 3 : f.dist < prefs.thr && prefs.near && (f.toPL || f.hdg == null && f.dist < prefs.thr / 2) ? 2
     : f.toPL && f.dist < prefs.thr * 2 && prefs.toward && f.x.lifecycle !== "uncertain" ? 1 : 0;
   const L = facts.map(f => ({ f, r: rank(f) })).filter(x => x.r).sort((a, b) => b.r - a.r || a.f.dist - b.f.dist); if (!L.length) return null;
   const top = L[0].r, f = L[0].f, G = L.filter(x => x.r === top), n = G.reduce((s, x) => s + (x.f.x.count > 1 ? x.f.x.count : 1), 0);
@@ -197,7 +197,7 @@ async function minuteWork(env, st) {
   if (minute % 2 === 0 || !rcbOld || now - rcbOld.t > 150000) {   // po nieudanym pobraniu ponawiamy co minutę
     try {
       const prev = rcbOld, rcb = await fetchRcb(prev); await kvPut(env, "rcb", rcb).run(); if (rcb.bad) await kvPut(env, "rcb_err", { t: now, error: rcb.bad }).run();
-      const today = new Date().toISOString().slice(0, 10);
+      const today = plDay(now);
       for (const it of rcb.items) {
         if (it.date !== today || !it.updates.length) continue;
         // ostatni wpis dla każdego województwa (może obowiązywać kilka alertów naraz); odwołanie tylko najnowsze
@@ -228,6 +228,9 @@ async function minuteWork(env, st) {
     const dist = distPL(p.pos);
     facts.push({ x, pos: p.pos, hdg: p.hdg, speed: p.speed, dist, inPL: dist === 0, toPL: towardPL(p.pos, p.hdg) });
   }
+  // obiekty widziane do 40 km od granicy: NEPTUN często gubi je tuż przed Polską, więc strona pamięta je jeszcze 45 min
+  const edge = facts.filter(f => f.dist <= 40).map(f => ({ id: f.x.id, type: f.x.type, lat: f.pos[0], lon: f.pos[1], dist: Math.round(f.dist), t: now })), was = (await kvGet(env, "near")) || [];
+  if (edge.length || was.length) await kvPut(env, "near", [...edge, ...was.filter(w => now - w.t < 45 * 60000 && !edge.some(e => e.id === w.id))].slice(0, 40)).run();
   const subs = (await env.DB.prepare("SELECT id, sub, prefs FROM subs").all()).results || [];
   if (!subs.length || !(facts.length || borderNow.length || notes.length)) return;
   const stmts = [];
@@ -302,7 +305,7 @@ async function handle(req, env) {
     return json({ ok: true, now: Date.now(), lastSnapshot: last && last.t, snapshots: last && last.n, ...(st ? JSON.parse(st.v) : {}) });
   }
   if (path === "/api/stats") { const days = [7, 14, 30, 90].includes(+url.searchParams.get("days")) ? +url.searchParams.get("days") : 7; return json(await readStats(env, days), 200, { "Cache-Control": "public, max-age=120" }) }
-  if (path === "/api/rcb") return json({ ...((await kvGet(env, "rcb")) || { t: 0, items: [] }), err: (await kvGet(env, "rcb_err")) || undefined }, 200, { "Cache-Control": "public, max-age=30" });
+  if (path === "/api/rcb") return json({ ...((await kvGet(env, "rcb")) || { t: 0, items: [] }), err: (await kvGet(env, "rcb_err")) || undefined, near: (await kvGet(env, "near")) || [] }, 200, { "Cache-Control": "public, max-age=30" });
   if (path === "/api/news") return json((await kvGet(env, "news")) || { t: 0, items: [] }, 200, { "Cache-Control": "public, max-age=60" });
   if (path === "/api/messages") {
     const seen = await kvGet(env, "seen");
